@@ -22,6 +22,7 @@ from django.conf.urls.static import static
 urlpatterns = [
     path("ai_gateway/", include("ai_gateway.urls")),  # ai_gateway 앱의 URL 연결
     path("kimchi/", include("kimchi.urls")),  # kimchi 앱의 URL 연결
+    path("accounts/", include("accounts.urls")),
     path("admin/", admin.site.urls),
 ]
 

@@ -1,21 +1,30 @@
+from django.shortcuts import get_object_or_404, render
 from rest_framework import status
+from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
-from rest_framework.views import APIView
+from rest_framework.viewsets import ViewSet
 
-from .serializers import InspectionSerializer
-from django.shortcuts import get_object_or_404, render
 from ai_gateway.services import run_inference
+
 from .models import Inspection
+from .serializers import InspectionSerializer
 
 
 def index(request):
     return render(request, "kimchi/index.html")
 
-class InspectionUploadAPIView(APIView):
-    parser_classes = [MultiPartParser, FormParser]  # "이 API는 파일이 섞인 요청을 받는다"고 알려주는 설정
 
-    def post(self, request):
+class InspectionViewSet(ViewSet):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def list(self, request):
+        return Response({"message": "검사 목록 (준비 중)"})
+
+    def retrieve(self, request, pk=None):
+        return Response({"message": f"{pk}번 검사 상세 (준비 중)"})
+
+    def create(self, request):
         serializer = InspectionSerializer(data=request.data)
 
         if serializer.is_valid():
@@ -24,8 +33,11 @@ class InspectionUploadAPIView(APIView):
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-class InspectionInferenceAPIView(APIView):
-    def post(self, request, pk):
+    def destroy(self, request, pk=None):
+        return Response({"message": f"{pk}번 검사 삭제 (준비 중)"})
+
+    @action(detail=True, methods=["post"])
+    def inference(self, request, pk=None):
         inspection = get_object_or_404(Inspection, pk=pk)
 
         try:
