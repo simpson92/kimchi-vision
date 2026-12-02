@@ -19,10 +19,14 @@ class InspectionViewSet(ViewSet):
     parser_classes = [MultiPartParser, FormParser]
 
     def list(self, request):
-        return Response({"message": "검사 목록 (준비 중)"})
+        inspections = Inspection.objects.all().order_by("-id")
+        serializer = InspectionSerializer(inspections, many=True)
+        return Response(serializer.data)
 
     def retrieve(self, request, pk=None):
-        return Response({"message": f"{pk}번 검사 상세 (준비 중)"})
+        inspection = get_object_or_404(Inspection, pk=pk)
+        serializer = InspectionSerializer(inspection)
+        return Response(serializer.data)
 
     def create(self, request):
         serializer = InspectionSerializer(data=request.data)
@@ -34,7 +38,10 @@ class InspectionViewSet(ViewSet):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def destroy(self, request, pk=None):
-        return Response({"message": f"{pk}번 검사 삭제 (준비 중)"})
+        inspection = get_object_or_404(Inspection, pk=pk)
+        inspection.image.delete(save=False)
+        inspection.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"])
     def inference(self, request, pk=None):
