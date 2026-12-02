@@ -1,0 +1,80 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual Environment
+.venv/
+venv/
+
+# VS Code
+.vscode/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dataset
+data/raw/
+data/train/
+data/val/
+data/test/
+
+# Model Weight
+*.pt
+*.onnx
+*.engine
+
+# Training outputs
+runs/
+
+# Logs
+*.log
+
+# Cache
+.cache/
+
+# 윈도우 → WSL 복사 때 생기는 꼬리표 파일
+*:Zone.Identifier
+*Zone.Identifier
+
+# 작업 데이터 (원본 · work · final · 작업대장 원본) - Git 에 올리지 않음
+data/
+handoff_subject08/
+*.zip
+
+# 라벨 검수 연습용 폴더 (어느 위치에 있든 제외)
+**/pratice/images/
+**/pratice/labels/
+
+# ==========================================
+# detection-model (검출 모델) - NDA 데이터·결과물 업로드 금지
+# ※ data/, runs/, *.pt 는 위에서 이미 제외됨
+# ※ 옛 폴더 이름 prj08/ 규칙도 함께 둔다: 로컬에 남은 옛 폴더가 실수로 올라가지 않게
+# ==========================================
+detection-model/models/
+detection-model/demo/failure_analysis/
+detection-model/demo/prediction_images/
+detection-model/demo/auto_label/
+detection-model/demo/*.mp4
+detection-model/**/*.jpg
+detection-model/**/*.jpeg
+detection-model/**/*.JPG
+detection-model/**/*.JPEG
+
+prj08/models/
+prj08/demo/failure_analysis/
+prj08/demo/prediction_images/
+prj08/demo/auto_label/
+prj08/demo/*.mp4
+prj08/**/*.jpg
+prj08/**/*.jpeg
+prj08/**/*.JPG
+prj08/**/*.JPEG
+
+# demo/ 는 폴더 전체 제외 (발표용 비교 이미지 등 원본 사진이 들어갈 수 있음)
+detection-model/demo/
+prj08/demo/
