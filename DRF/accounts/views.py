@@ -5,6 +5,7 @@ from rest_framework.viewsets import ViewSet
 
 from .models import User
 from .serializers import SignupSerializer, UserSerializer
+from django.views.generic import TemplateView
 
 
 class UserViewSet(ViewSet):
@@ -29,3 +30,10 @@ class MeAPIView(generics.RetrieveAPIView):
 
     def get_object(self):
         return self.request.user
+
+class SignupPageView(TemplateView):
+    template_name = "accounts/signup.html"
+
+
+class LoginPageView(TemplateView):
+    template_name = "accounts/login.html"
