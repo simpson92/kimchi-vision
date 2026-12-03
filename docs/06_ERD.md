@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 버전 | v1.0 |
+| 버전 | v2.0 |
 | 작성일 | 2026-12-03 |
 | 원본 | [Lucidchart ERD](https://lucid.app/lucidchart/d7021a7f-08ac-4d83-834f-14f465c291a7/edit) |
 | 구현 | `DRF/accounts/models.py` (User), `DRF/inspections/models.py` (검사 5개), `DRF/dashboard/models.py` (원본 · 마트) |
@@ -11,18 +11,16 @@
 
 ## 1. 전체 ERD
 
-![ERD v1.0](images/erd_v1.0.png)
+![ERD v2.0](images/erd.png)
 
-| 색 | 구분 | 테이블 |
-| --- | --- | --- |
-| 파랑 | 기준 정보 (먼저 등록, 계속 재사용) | User, Device, AI Model |
-| 주황 | 중심 테이블 | Inference Attempt |
-| 초록 | 추론 결과 | Inference Result, Detection Box |
-| 보라 | 레이크하우스 원본 | Lakehouse Raw |
-| 청록 | 데이터 마트 | Inspection Mart |
+| 구분 | 테이블 |
+| --- | --- |
+| 기준 정보 (먼저 등록, 계속 재사용) | User, Device, AIModel |
+| 검사 흐름 (검사할 때마다 생김) | InspectionJob, InferenceEvent, DetectionResult |
+| 분석 (보관 · 집계) | LakehouseRaw, InspectionMart |
 
-- User 는 Django `AbstractUser` 를 상속합니다. ERD에는 주요 컬럼 5개만 표시하고 나머지 기본 컬럼(last_login, email 등)은 생략했습니다. 전체 컬럼은 07 테이블명세서에 있습니다.
-- 모든 선은 **PK 행 → FK 행** 으로 연결했습니다.
+- User 는 Django `AbstractUser` 를 상속합니다. 전체 컬럼은 07 테이블명세서에 있습니다.
+- 그림과 코드가 다른 부분은 아래 **5. 그림과 코드의 차이** 에 정리했습니다. **코드(models.py)가 기준**입니다.
 
 ---
 
@@ -31,20 +29,20 @@
 | 테이블 | Django 앱 | DB 테이블명 | 한 줄의 의미 (Grain) |
 | --- | --- | --- | --- |
 | User (회원) | accounts | `accounts_user` | 회원 1명 |
-| Device (디바이스) | inspections | `inspections_device` | 장치 1대 (웹 업로드도 "upload" 장치 1대) |
-| AI Model (AI) | inspections | `inspections_aimodel` | 모델 1개 (`model_key` 기준) |
-| Inference Attempt (추론 시도) | inspections | `inspections_inferenceattempt` | 검사 요청 1회 (성공·실패 모두 기록) |
-| Inference Result (추론 결과) | inspections | `inspections_inferenceresult` | 성공한 추론 1회 |
-| Detection Box (상세 결과) | inspections | `inspections_detectionbox` | 검출된 이물 1개 |
-| Lakehouse Raw (레이크하우스 원본) | dashboard | `dashboard_lakehouseraw` | 업로드된 원본 이미지 1장 |
-| Inspection Mart (검사 마트) | dashboard | `dashboard_inspectionmart` | 검사 요청 1회 (실패 포함, 통계용으로 펼친 한 줄) |
+| Device (디바이스) | inspections | `inspections_device` | 장치 1대 (웹 업로드도 `web-upload` 장치 1대) |
+| AIModel (AI 모델) | inspections | `inspections_aimodel` | 모델 버전 1개 (`name` + `version`) |
+| InspectionJob (검사 요청) | inspections | `inspections_inspectionjob` | 검사 요청 1회 (대기 · 성공 · 실패 모두 기록) |
+| InferenceEvent (추론 결과) | inspections | `inspections_inferenceevent` | 성공한 검사 요청 1회의 최종 판정 |
+| DetectionResult (검출 상세) | inspections | `inspections_detectionresult` | 검출된 이물 1개 |
+| LakehouseRaw (레이크하우스 원본) | dashboard | `dashboard_lakehouseraw` | 추론 결과 1건의 원본 (이미지 위치 · 해시 · 응답 JSON) |
+| InspectionMart (검사 마트) | dashboard | `dashboard_inspectionmart` | 날짜 1일 (판정별 건수 집계) |
 
-앱 구성 (앱을 역할별로 먼저 나누고, 모델은 그 앱이 쓰는 곳에 둠)
+앱 구성
 
 | 앱 | 역할 | 모델 |
 | --- | --- | --- |
 | accounts | 회원가입과 로그인 | User |
-| inspections | 김치 사진을 받아 검사하고 기록을 남김 (검사 화면 `/`, 추론 API) | Device, AIModel, InferenceAttempt, InferenceResult, DetectionBox |
+| inspections | 김치 사진을 받아 검사하고 기록을 남김 (검사 화면 `/`, 추론 API) | Device, AIModel, InspectionJob, InferenceEvent, DetectionResult |
 | ai_gateway | AI 서버(FastAPI)에 이미지를 보내고 결과를 받아옴 (통로) | 없음 |
 | dashboard | 검사 데이터를 원본 · 마트로 정리하고 통계를 보여줌 | LakehouseRaw, InspectionMart |
 
@@ -52,32 +50,35 @@
 
 ## 3. 관계
 
-| 부모 (PK) | 자식 (FK) | 관계 | 선 끝 표시 | 이유 |
+| 부모 (PK) | 자식 (FK) | 관계 | 삭제 규칙 | 이유 |
 | --- | --- | --- | --- | --- |
-| User.id | Inference Attempt.user_id | 1 : N | ‖ — ○< | 회원 1명이 여러 번 검사 요청 |
-| Device.id | Inference Attempt.device_id | 1 : N | ‖ — ○< | 장치 1대에서 여러 번 검사 |
-| AI Model.id | Inference Attempt.ai_model_id | 1 : N | ‖ — ○< | 모델 1개로 여러 번 추론 |
-| Inference Attempt.id | Inference Result.attempt_id | 1 : 0..1 | ‖ — ○\| | 실패하면 결과가 없음 |
-| Inference Result.id | Detection Box.result_id | 1 : N | ‖ — ○< | 결과 1건에 이물 0~N개 |
-| Inference Attempt.id | Lakehouse Raw.attempt_id | 1 : 0..1 | ‖ — ○\| | 업로드 1번에 이미지 1장. 저장 실패 시 없을 수 있음 |
-| Inference Attempt.id | Inspection Mart.attempt_id | 1 : 0..1 | ‖ — ○\| | 시도 1건당 마트 1줄 |
+| User.id | InspectionJob.user_id (NULL) | 1 : N | SET_NULL | 회원 1명이 여러 번 요청. 탈퇴해도 검사 기록은 남김 |
+| AIModel.id | InspectionJob.ai_model_id (NULL) | 1 : N | PROTECT | 모델 1개로 여러 번 요청. 쓴 모델은 삭제 대신 `is_active=False` |
+| InspectionJob.id | InferenceEvent.job_id (FK, UK) | 1 : 0..1 | CASCADE | 실패한 요청에는 결과가 없음 |
+| AIModel.id | InferenceEvent.ai_model_id | 1 : N | PROTECT | 결과를 낸 모델을 반드시 기록 |
+| Device.id | InferenceEvent.device_id (NULL) | 1 : N | PROTECT | 장치 1대에서 결과 여러 건 |
+| InferenceEvent.id | DetectionResult.inference_id | 1 : N | CASCADE | 결과 1건에 이물 0~N개 |
+| InferenceEvent.id | LakehouseRaw.inference_id (FK, UK) | 1 : 0..1 | CASCADE | 결과 1건당 원본 1건. 저장 실패 시 없을 수 있음 |
+| Device.id | LakehouseRaw.device_id | 1 : N | PROTECT | 원본이 어느 장치에서 왔는지 |
+| InferenceEvent ⇢ InspectionMart | (FK 없음) | 집계 | - | 날짜별로 판정 건수를 세어 저장 (`dashboard/services.py`) |
 
-- 1:1 관계(결과 · 원본 · 마트)는 자식 쪽 `attempt_id` 에 **FK + UK** 를 함께 걸어서 만듭니다. Django에서는 `OneToOneField` 입니다.
-- 모든 FK 는 NOT NULL 입니다. 부모 없이 자식만 생기는 경우는 없습니다.
+- 1:0..1 관계(결과 · 원본)는 자식 쪽에 **FK + UK** 를 함께 걸어서 만듭니다. Django에서는 `OneToOneField` 입니다.
+- 원본(LakehouseRaw)은 요청 → 결과 → 원본 순서로 찾아갑니다. (`job.event.raw`)
 
 ---
 
-## 4. 텍스트 ERD (GitHub에서 바로 보이는 버전)
+## 4. 텍스트 ERD (GitHub에서 바로 보이는 버전, 코드 기준)
 
 ```mermaid
 erDiagram
-    USER ||--o{ INFERENCE_ATTEMPT : requests
-    DEVICE ||--o{ INFERENCE_ATTEMPT : captures
-    AI_MODEL ||--o{ INFERENCE_ATTEMPT : predicts
-    INFERENCE_ATTEMPT ||--o| INFERENCE_RESULT : result
-    INFERENCE_RESULT ||--o{ DETECTION_BOX : boxes
-    INFERENCE_ATTEMPT ||--o| LAKEHOUSE_RAW : raw
-    INFERENCE_ATTEMPT ||--o| INSPECTION_MART : mart
+    USER |o--o{ INSPECTION_JOB : requests
+    AI_MODEL |o--o{ INSPECTION_JOB : uses
+    INSPECTION_JOB ||--o| INFERENCE_EVENT : result
+    AI_MODEL ||--o{ INFERENCE_EVENT : predicts
+    DEVICE |o--o{ INFERENCE_EVENT : captures
+    INFERENCE_EVENT ||--o{ DETECTION_RESULT : detections
+    INFERENCE_EVENT ||--o| LAKEHOUSE_RAW : raw
+    DEVICE ||--o{ LAKEHOUSE_RAW : stores
 
     USER {
         bigint id PK
@@ -88,82 +89,97 @@ erDiagram
     }
     DEVICE {
         bigint id PK
-        varchar code UK
-        varchar name
-        varchar type "upload / camera"
-        datetime created_at
+        varchar name UK
+        varchar device_type "upload / camera"
+        datetime last_seen_at "NULL"
+        boolean is_connected
     }
     AI_MODEL {
         bigint id PK
-        varchar model_key UK
-        varchar name
+        varchar name UK "name + version"
+        varchar version UK "name + version"
+        varchar weights_path
         int imgsz
-        float conf
-        datetime created_at
+        float conf_threshold
+        boolean is_active
     }
-    INFERENCE_ATTEMPT {
+    INSPECTION_JOB {
         bigint id PK
-        bigint user_id FK
-        bigint device_id FK
-        bigint ai_model_id FK
-        varchar file_name
-        varchar status "SUCCESS / FAILED"
-        text error_message "NULL"
+        bigint user_id FK "NULL"
+        bigint ai_model_id FK "NULL"
+        varchar status "PENDING / SUCCESS / FAILED"
+        varchar img_path
         datetime requested_at
+        int duration_ms "NULL"
+        text error_msg "NULL"
     }
-    INFERENCE_RESULT {
+    INFERENCE_EVENT {
         bigint id PK
-        bigint attempt_id FK,UK
-        varchar decision "OK / NG"
+        varchar event_id UK
+        bigint job_id FK,UK
+        bigint ai_model_id FK
+        bigint device_id FK "NULL"
+        varchar decision "OK / NG / UNKNOWN"
+        varchar file_name
+        int detection_count
         float confidence "NULL"
-        int box_count
-        float inference_ms
+        varchar rule_version
+        datetime recorded_at
     }
-    DETECTION_BOX {
+    DETECTION_RESULT {
         bigint id PK
-        bigint result_id FK
-        varchar label
-        float confidence
+        bigint inference_id FK
+        smallint class_id
+        varchar class_name
         float x1
         float y1
         float x2
         float y2
+        float confidence
     }
     LAKEHOUSE_RAW {
         bigint id PK
-        bigint attempt_id FK,UK
+        bigint inference_id FK,UK
+        bigint device_id FK
         varchar object_uri
         char file_sha256
         json raw_payload
+        datetime ingested_at
     }
     INSPECTION_MART {
         bigint id PK
-        bigint attempt_id FK,UK
-        datetime requested_at
-        varchar username
-        varchar device_code
-        varchar device_type
-        varchar model_key
-        float conf_threshold
-        varchar status
-        text error_message "NULL"
-        varchar decision "NULL"
-        float max_confidence "NULL"
-        int box_count "NULL"
-        float inference_ms "NULL"
-        json label_counts "NULL"
-        varchar top_label "NULL"
+        date date UK
+        int ok_count
+        int ng_count
+        int unknown_count
+        int total_count
     }
 ```
 
 ---
 
-## 5. 설계 포인트 (발표용)
+## 5. 그림(erd.png)과 코드의 차이
+
+그림을 코드로 옮기면서 아래 5가지를 정했습니다. Lucidchart 그림도 다음 수정 때 맞출 예정입니다.
+
+| # | 그림 | 코드 | 이유 |
+| --- | --- | --- | --- |
+| ① | InspectionJob `data_id` → LakehouseRaw | **삭제** | Job → Raw → Event → Job 순환 참조. 원본은 `job.event.raw` 로 찾을 수 있음 |
+| ② | InspectionMart `date` + `task` (UK) | **`task` 삭제, `date` 만 UK** | 검사 종류가 김치 이물 검사 하나뿐이고, InferenceEvent 에 `task` 컬럼이 없음 |
+| ③ | InferenceEvent `model_id` | **`ai_model_id`** | InspectionJob 과 같은 이름으로 통일 |
+| ④ | User `created_at` | **`date_joined`** | `AbstractUser` 에 이미 가입 시각이 있음 (v1.0 에서 `created_at` 삭제) |
+| ⑤ | InspectionMart 에 PK 없음 | **`id` (자동 PK)** | Django 기본. 중복 방지는 `date` UK 가 담당 |
+
+---
+
+## 6. 설계 포인트 (발표용)
 
 | 질문 | 답 |
 | --- | --- |
-| 왜 추론 시도와 추론 결과를 나눴나요? | 요청 상태(성공/실패)와 판정 결과(OK/NG)는 다른 정보입니다. 실패한 요청은 결과가 없으므로 "시도 5건, 결과 4건" 이 될 수 있습니다. |
-| 왜 상세 결과를 따로 뒀나요? | 검사 1건에 이물이 여러 개 나올 수 있습니다. 검사 수와 이물 수를 섞어 세지 않기 위해 1:N 으로 분리했습니다. |
-| 왜 원본을 따로 뒀나요? | 원본 이미지(위치 · 해시 · 업로드 정보)를 결과와 분리해서, 나중에 재학습이나 재검사에 그대로 쓸 수 있게 했습니다. |
-| 마트는 왜 FK 선이 1개뿐인가요? | 마트는 통계용으로 여러 테이블 값을 한 줄에 복사해 둔 테이블입니다. 기준은 추론 시도 1건이고, 다른 값은 "← 출처" 로 표시했습니다. (09 데이터매핑정의서) |
-| 같은 사진을 다시 올리면? | 새 검사입니다. 추론 시도가 1줄 더 생깁니다. 그래서 `file_sha256` 에 UK를 걸지 않았습니다. |
+| 왜 검사 요청과 추론 결과를 나눴나요? | 요청 상태(대기 · 성공 · 실패)와 판정 결과(OK · NG · UNKNOWN)는 다른 정보입니다. 실패한 요청은 결과가 없으므로 "요청 5건, 결과 4건" 이 될 수 있습니다. |
+| `FAILED` 와 `NG` 는 뭐가 다른가요? | `FAILED` 는 작업 자체가 실패(AI 서버 연결 실패 등), `NG` 는 검사는 성공했고 이물이 있다는 판정입니다. |
+| 왜 검출 상세를 따로 뒀나요? | 검사 1건에 이물이 여러 개 나올 수 있습니다. 검사 수와 이물 수를 섞어 세지 않기 위해 1:N 으로 분리했습니다. |
+| `id` 가 있는데 `event_id` 는 왜 필요한가요? | `id` 는 우리 DB 안에서만 쓰는 번호입니다. `event_id` 는 AI 서버 · 원본 파일 · 로그처럼 DB 바깥에서도 같은 결과를 가리키는 이름입니다. (자동 생성: `evt_` + UUID) |
+| AI 모델은 왜 삭제가 안 되나요? | 어떤 모델로 판정했는지는 품질 추적에 꼭 필요합니다. 그래서 PROTECT 로 막고, 쓰지 않는 모델은 `is_active=False` 로 바꿉니다. |
+| 마트는 왜 FK 가 없나요? | 마트는 InferenceEvent 를 날짜별로 **집계한 결과**입니다. 특정 결과 1건을 가리키지 않습니다. |
+| 같은 사진을 다시 올리면? | 새 검사입니다. 요청이 1줄 더 생깁니다. 그래서 `file_sha256` 에 UK 를 걸지 않았습니다. |
