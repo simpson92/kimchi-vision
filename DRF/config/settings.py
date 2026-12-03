@@ -10,7 +10,6 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
-from datetime import timedelta
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -21,7 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-^#s2-6qucd=#!=q_@nt!so-5o^97ch_69wf3efx9y(2ysmxv8m'
+SECRET_KEY = 'django-insecure-=-!0&c7t(b)-#97%_4mc5-h^m_-htv7)c%)n&sp)1s4ccbfi46'
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -38,11 +37,15 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'accounts',
-    'kimchi',
-    'ai_gateway',
+
+    # 라이브러리
     'rest_framework',
-    'rest_framework_simplejwt',
+
+    # 앱
+    'accounts',      # 회원가입 / 로그인
+    'inspections',   # 검사 화면 · 추론 API · 검사 기록
+    'ai_gateway',    # FastAPI(AI 서버) 호출 통로
+    'dashboard',     # 원본 · 마트 · 통계
 ]
 
 MIDDLEWARE = [
@@ -108,9 +111,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'ko-kr'
+LANGUAGE_CODE = 'ko-kr' 
 
-TIME_ZONE = 'Asia/Seoul'
+TIME_ZONE = 'Asia/Seoul' 
 
 USE_I18N = True
 
@@ -121,8 +124,10 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
 
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+]
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -133,23 +138,21 @@ MAILERS = {
     },
 }
 
+# 커스텀 User 사용 (반드시 첫 migrate 전에 설정)
+AUTH_USER_MODEL = 'accounts.User'
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
-
-AUTH_USER_MODEL = "accounts.User"
-
+# DRF 기본 설정
+# - 지금은 세션 로그인(Django 기본 로그인) 사용
+# - 5번 JWT 단계에서 JWTAuthentication 으로 교체 예정
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ),
-    "DEFAULT_PERMISSION_CLASSES": (
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
-    ),
+    ],
 }
 
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-    "AUTH_HEADER_TYPES": ("Bearer",),
-}
+# AI 서버(FastAPI) 주소
+AI_SERVER_URL = "http://127.0.0.1:8001"
+AI_SERVER_TIMEOUT = 30   # 초

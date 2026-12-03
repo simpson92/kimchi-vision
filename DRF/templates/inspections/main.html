@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}엄마 페이지{% endblock %}
+
+{% block content %}
+<section class="desktop">
+
+    <!-- ==================== 왼쪽 : 이미지 + 버튼 ==================== -->
+    <div class="left-area">
+
+        <!-- ① 컨베이어 벨트 사진이 들어오는 자리 -->
+        <div class="image-box" id="imageBox">
+            <p id="imagePlaceholder" class="muted">이미지를 불러와 주세요</p>
+            <img id="imagePreview" class="image-preview" alt="입력 이미지" style="display: none;">
+        </div>
+        <p id="fileName" class="file-name muted"></p>
+
+        <div class="button-row">
+            <!-- ⑤ 파일 불러오기 (실제 파일 선택창은 숨겨두고 버튼으로 엶) -->
+            <input type="file" id="imageInput" accept="image/*" hidden>
+            <button type="button" id="fileBtn" class="btn">파일 불러오기</button>
+
+            <!-- ② AI 추론 버튼 (로그인 전에는 비활성) -->
+            <button type="button" id="inferBtn" class="btn btn-primary" disabled>AI 추론</button>
+        </div>
+        <p id="inferHint" class="hint">로그인 후 AI 추론을 사용할 수 있습니다.</p>
+    </div>
+
+    <!-- ==================== 오른쪽 : 로그인 + 결과 ==================== -->
+    <div class="right-area">
+
+        <!-- ③ ④ 로그인 전 : ID / PW 입력 -->
+        <div id="loginBox" class="auth-box">
+            <input type="text" id="username" placeholder="ID" autocomplete="username">
+            <input type="password" id="password" placeholder="PW" autocomplete="current-password">
+
+            <div class="button-row">
+                <!-- ③ 회원가입 -->
+                <button type="button" id="signupBtn" class="btn btn-small">회원가입</button>
+                <!-- ④ 로그인 -->
+                <button type="button" id="loginBtn" class="btn btn-small btn-primary">로그인</button>
+            </div>
+        </div>
+
+        <!-- 로그인 후 : 사용자 정보 + 로그아웃 -->
+        <div id="userBox" class="auth-box" style="display: none;">
+            <p><strong id="userName"></strong> 님 로그인 중</p>
+            <button type="button" id="logoutBtn" class="btn btn-small">로그아웃</button>
+        </div>
+
+        <!-- 추론 결과 (피그마에는 없지만 결과를 보여줄 자리) -->
+        <div class="result-box">
+            <h2>검사 결과</h2>
+            <div id="resultBox">
+                <p class="muted">이미지를 불러온 뒤 AI 추론 버튼을 눌러주세요.</p>
+            </div>
+        </div>
+    </div>
+
+</section>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'js/auth.js' %}"></script>
+<script src="{% static 'js/inference.js' %}"></script>
+{% endblock %}
