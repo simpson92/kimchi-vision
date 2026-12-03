@@ -5,13 +5,10 @@ from .models import InspectionMart, LakehouseRaw
 
 @admin.register(LakehouseRaw)
 class LakehouseRawAdmin(admin.ModelAdmin):
-    list_display = ("id", "attempt", "object_uri", "file_sha256")
+    list_display = ("id", "inference", "device", "object_uri", "file_sha256", "ingested_at")
+    list_filter = ("device",)
 
 
 @admin.register(InspectionMart)
 class InspectionMartAdmin(admin.ModelAdmin):
-    list_display = (
-        "id", "attempt", "requested_at", "username", "device_code",
-        "model_key", "status", "decision", "box_count", "top_label",
-    )
-    list_filter = ("status", "decision", "device_code", "model_key")
+    list_display = ("date", "ok_count", "ng_count", "unknown_count", "total_count")
