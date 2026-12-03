@@ -1,7 +1,11 @@
 .venv/
-db.sqlite3
 __pycache__/
 *.pyc
+db.sqlite3
 .env
-test_image/
+.vscode/
+*.pt
+*.pth
+*.onnx
+*:Zone.Identifier
 media/
