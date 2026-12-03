@@ -33,7 +33,7 @@ def analyze_image(image):
     출력 :
     {
         "is_defect": bool,
-        "detections": [{"label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
+        "detections": [{"class_id": int, "label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
         "confidence": float,
         "model_name": str,
         "inference_ms": float,

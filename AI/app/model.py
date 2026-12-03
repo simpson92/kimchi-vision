@@ -26,7 +26,7 @@ def predict(image):
     출력 :
     {
         "is_defect": bool,
-        "detections": [{"label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
+        "detections": [{"class_id": int, "label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
         "confidence": float,     # 이물 중 가장 높은 신뢰도
         "model_name": str,
         "inference_ms": float,
@@ -44,6 +44,7 @@ def predict(image):
     for box in result.boxes:
         class_id = int(box.cls[0])
         detections.append({
+            "class_id": class_id,                                   # DB DetectionResult.class_id 로 저장
             "label": result.names.get(class_id, str(class_id)),
             "confidence": round(float(box.conf[0]), 4),
             "bbox": [round(v, 1) for v in box.xyxy[0].tolist()],
