@@ -5,12 +5,13 @@ from .models import AIModel, DetectionBox, Device, InferenceAttempt, InferenceRe
 
 @admin.register(Device)
 class DeviceAdmin(admin.ModelAdmin):
-    list_display = ("id", "code", "name", "type", "created_at")
+    # 관리자 목록 화면에 보일 컬럼 (새 ERD 컬럼 이름으로)
+    list_display = ("id", "name", "device_type", "is_connected", "last_seen_at")
 
 
 @admin.register(AIModel)
 class AIModelAdmin(admin.ModelAdmin):
-    list_display = ("id", "model_key", "name", "imgsz", "conf", "created_at")
+    list_display = ("id", "name", "version", "imgsz", "conf_threshold", "is_active")
 
 
 @admin.register(InferenceAttempt)
