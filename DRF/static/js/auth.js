@@ -1,43 +1,115 @@
-const signupForm = document.getElementById("signup-form");
-const loginForm = document.getElementById("login-form");
+document.addEventListener("DOMContentLoaded", function () {
+    const usernameInput = document.getElementById("username");
+    const passwordInput = document.getElementById("password");
 
-if (signupForm) {
-    signupForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
+    const signupBtn = document.getElementById("signupBtn");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
 
-        const payload = {
-            username: document.getElementById("username").value,
-            email: document.getElementById("email").value,
-            password: document.getElementById("password").value,
-            password_confirm: document.getElementById("password_confirm").value,
-        };
+    const loginBox = document.getElementById("loginBox");
+    const userBox = document.getElementById("userBox");
+    const userName = document.getElementById("userName");
+
+    // ------------------------------
+    // 로그인 상태에 따라 화면 바꾸기
+    // ------------------------------
+    function renderAuth(isAuthenticated, username = "") {
+        if (isAuthenticated) {
+            loginBox.style.display = "none";
+            userBox.style.display = "block";
+            userName.textContent = username;
+        } else {
+            loginBox.style.display = "block";
+            userBox.style.display = "none";
+            userName.textContent = "";
+        }
+
+        // inference.js 에 알림 → ② 버튼 켜고 끄기
+        notifyAuthChanged(isAuthenticated, username);
+    }
+
+    // ID / PW 입력값 가져오기 (비어 있으면 null)
+    function getIdPw() {
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value;
+
+        if (!username || !password) {
+            alert("ID와 PW를 입력해주세요.");
+            return null;
+        }
+        return { username, password };
+    }
+
+    // ------------------------------
+    // 화면 처음 열릴 때 로그인 상태 확인
+    // GET /accounts/api/me/
+    // ------------------------------
+    async function checkLogin() {
+        try {
+            const response = await api.get("/accounts/api/me/");
+            renderAuth(response.data.is_authenticated, response.data.username);
+        } catch (error) {
+            console.error("로그인 상태 확인 실패:", error.response?.data || error);
+            renderAuth(false);
+        }
+    }
+
+    // ------------------------------
+    // ③ 회원가입
+    // POST /accounts/api/signup/
+    // ------------------------------
+    signupBtn.addEventListener("click", async function () {
+        const payload = getIdPw();
+        if (!payload) return;
 
         try {
             await api.post("/accounts/api/signup/", payload);
-            alert("회원가입이 완료되었습니다. 로그인해 주세요.");
-            window.location.href = "/accounts/login/";
+            alert("회원가입이 완료되었습니다. 로그인 버튼을 눌러주세요.");
         } catch (error) {
-            alert("회원가입 실패: " + JSON.stringify(error.response?.data || {}));
+            console.error("회원가입 실패:", error.response?.data || error);
+            alert("회원가입 실패: " + getErrorMessage(error));
         }
     });
-}
 
-if (loginForm) {
-    loginForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const payload = {
-            username: document.getElementById("username").value,
-            password: document.getElementById("password").value,
-        };
+    // ------------------------------
+    // ④ 로그인
+    // POST /accounts/api/login/
+    // ------------------------------
+    async function doLogin() {
+        const payload = getIdPw();
+        if (!payload) return;
 
         try {
             const response = await api.post("/accounts/api/login/", payload);
-            setTokens(response.data.access, response.data.refresh);
-            alert("로그인 성공");
-            window.location.href = "/kimchi/";
+            passwordInput.value = "";
+            renderAuth(true, response.data.username);
         } catch (error) {
-            alert("로그인 실패: " + JSON.stringify(error.response?.data || {}));
+            console.error("로그인 실패:", error.response?.data || error);
+            alert("로그인 실패: " + getErrorMessage(error));
+        }
+    }
+
+    loginBtn.addEventListener("click", doLogin);
+
+    // PW 입력칸에서 Enter 키 → 로그인
+    passwordInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+            doLogin();
         }
     });
-}
+
+    // ------------------------------
+    // 로그아웃
+    // POST /accounts/api/logout/
+    // ------------------------------
+    logoutBtn.addEventListener("click", async function () {
+        try {
+            await api.post("/accounts/api/logout/");
+        } catch (error) {
+            console.error("로그아웃 실패:", error.response?.data || error);
+        }
+        renderAuth(false);
+    });
+
+    checkLogin();
+});

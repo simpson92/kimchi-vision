@@ -1,19 +1,9 @@
-from django.urls import include, path
-from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-
-from .views import LoginPageView, MeAPIView, SignupAPIView, SignupPageView, UserViewSet
-
-router = DefaultRouter()
-router.register("users", UserViewSet, basename="user")
+from django.urls import path
+from . import views
 
 urlpatterns = [
-    path("signup/", SignupPageView.as_view(), name="signup-page"),
-    path("login/", LoginPageView.as_view(), name="login-page"),
-
-    path("api/", include(router.urls)),
-    path("api/signup/", SignupAPIView.as_view(), name="signup"),
-    path("api/login/", TokenObtainPairView.as_view(), name="login"),
-    path("api/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
-    path("api/me/", MeAPIView.as_view(), name="me"),
+    path("api/signup/", views.signup_api, name="signup-api"),   # POST 회원가입
+    path("api/login/", views.login_api, name="login-api"),      # POST 로그인
+    path("api/logout/", views.logout_api, name="logout-api"),   # POST 로그아웃
+    path("api/me/", views.me_api, name="me-api"),               # GET  로그인 상태 확인
 ]

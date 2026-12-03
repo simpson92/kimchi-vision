@@ -1,0 +1,36 @@
+import os
+from pathlib import Path
+
+
+# ------------------------------------------------------------
+# 경로
+# AI/app/config.py 기준으로 위로 올라가서 kimchi 폴더의 모델을 찾습니다.
+# a_z/
+# ├── AI/app/config.py       ← 여기
+# └── kimchi/detection-model/models/final/final_best.pt
+# ------------------------------------------------------------
+AI_DIR = Path(__file__).resolve().parent.parent      # a_z/AI
+REPO_DIR = AI_DIR.parent                             # a_z
+
+DEFAULT_MODEL_PATH = (
+    REPO_DIR / "kimchi" / "detection-model" / "models" / "final" / "final_best.pt"
+)
+
+# 환경변수 MODEL_PATH 가 있으면 그 경로를 사용 (나중에 k8s 배포할 때 편함)
+MODEL_PATH = Path(os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH))
+
+# 화면/응답에 보여줄 모델 이름
+MODEL_NAME = "kimchi-yolo11-exp001"
+
+# ------------------------------------------------------------
+# 추론 설정 (detection-model README 의 Final Model 기준)
+# ------------------------------------------------------------
+IMGSZ = 1280   # exp001 은 1280 으로 학습 · 평가했으므로 반드시 같은 값
+CONF = 0.25    # 팀 평가 기준 conf
+
+# 검출되어도 "이물"로 판정하지 않을 클래스
+# 팀 기준이 정해지면 여기에 추가합니다. 예) {"green_onion_pepper"}
+NOT_DEFECT_CLASSES: set[str] = set()
+
+# 업로드 최대 용량 (DRF 와 같은 10MB)
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024

@@ -4,22 +4,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}김치 이물질 검사{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'css/base.css' %}">
-    {% block style %}{% endblock %}
+    <title>{% block title %}Kimchi Inspection{% endblock %}</title>
+
+    <!-- 공통 CSS -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
-    {% include "includes/navbar.html" %}
 
     <main class="container">
-        {% block content %}{% endblock %}
+        {% block content %}
+        {% endblock %}
     </main>
 
-    {% include "includes/footer.html" %}
+    <!-- Axios CDN (페이지에서 한 번만 불러옵니다) -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/axios@1.7.9/dist/axios.min.js"></script>
+    <!-- 공통 API 인스턴스 -->
     <script src="{% static 'js/api.js' %}"></script>
 
-    {% block script %}{% endblock %}
+    <!-- 페이지별 JS -->
+    {% block script %}
+    {% endblock %}
 </body>
 </html>
