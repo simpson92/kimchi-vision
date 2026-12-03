@@ -11,50 +11,91 @@ from django.utils import timezone
 class Device(models.Model):
     """
     [디바이스] 장치 1대당 1줄
-    - 웹 업로드도 "upload" 장치 1대로 등록해서 씁니다.
+    - 웹 업로드도 "web-upload" 라는 장치 1대로 등록해서 씁니다.
     """
 
-    class Type(models.TextChoices):
+    # 장치 종류 선택지 (DB에는 왼쪽 값 "upload", 화면에는 오른쪽 "웹 업로드" 가 보임)
+    # 필드 이름이 device_type 이라서 클래스 이름도 DeviceType 으로 맞췄어요
+    class DeviceType(models.TextChoices):
         UPLOAD = "upload", "웹 업로드"
         CAMERA = "camera", "카메라"
 
-    code = models.CharField("디바이스 코드", max_length=50, unique=True)
-    name = models.CharField("이름", max_length=100)
-    type = models.CharField("타입", max_length=20, choices=Type.choices)
-    created_at = models.DateTimeField("추가 날짜", auto_now_add=True)
+    # ERD: name VARCHAR(100) UK → 장치 이름은 중복될 수 없음
+    name = models.CharField("장치 이름", max_length=100, unique=True)
+
+    # ERD: device_type VARCHAR(20) → choices 로 허용값을 정해 둠
+    device_type = models.CharField("장치 종류", max_length=20, choices=DeviceType.choices)
+
+    # ERD: last_seen_at TIMESTAMPTZ NULL → 한 번도 접속 안 한 장치는 값이 없을 수 있음
+    last_seen_at = models.DateTimeField("마지막 접속 시각", null=True, blank=True)
+
+    # ERD: is_connected BOOLEAN (NOT NULL) → 처음 등록할 땐 "연결 안 됨"으로 시작
+    is_connected = models.BooleanField("연결 여부", default=False)
 
     class Meta:
         verbose_name = "디바이스"
         verbose_name_plural = "디바이스"
+        constraints = [
+            # choices 는 admin·폼에서만 검사해요. DB 에 직접 넣으면 "phone" 도 들어가 버려요.
+            # → DB 자체에서도 막도록 CHECK 제약을 걸어 둠
+            models.CheckConstraint(
+                condition=Q(device_type__in=["upload", "camera"]),
+                name="device_type_valid",
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.code} ({self.name})"
-
+        # admin 목록이나 shell 에서 객체를 출력할 때 보이는 이름
+        return self.name
 
 class AIModel(models.Model):
     """
-    [AI 모델] 모델 1개(model_key)당 1줄
+    [AI 모델] 모델 버전 1개당 1줄
+    - 같은 이름이라도 버전이 다르면 다른 줄 (name + version 을 묶어서 중복 불가)
     """
 
-    model_key = models.CharField("모델 키", max_length=100, unique=True)
-    name = models.CharField("모델 이름", max_length=100)
-    imgsz = models.IntegerField("이미지 사이즈")
-    conf = models.FloatField("확신도 기준점")
-    created_at = models.DateTimeField("추가 날짜", auto_now_add=True)
+    # ERD: name VARCHAR(50) UK1, version VARCHAR(20) UK1
+    # → 각각에는 unique=True 를 붙이지 않아요! (붙이면 같은 이름의 새 버전을 못 만듦)
+    # → 둘을 "묶어서" 중복 불가로 만드는 건 아래 Meta 의 UniqueConstraint 가 담당
+    name = models.CharField("모델 이름", max_length=50)
+    version = models.CharField("버전", max_length=20)
+
+    # ERD: weights_path VARCHAR(255) → .pt 파일 위치 (AI 서버가 어떤 가중치를 쓰는지 기록)
+    weights_path = models.CharField("가중치 파일 경로", max_length=255)
+
+    # ERD: imgsz INTEGER → YOLO 입력 크기 (예: 640)
+    imgsz = models.IntegerField("입력 이미지 크기")
+
+    # ERD: conf_threshold DOUBLE PRECISION → 이 값 이상의 박스만 검출로 인정 (예: 0.25)
+    conf_threshold = models.FloatField("확신도 기준점")
+
+    # ERD: is_active BOOLEAN → 새로 등록한 모델은 "사용 중"으로 시작
+    is_active = models.BooleanField("사용 중", default=True)
 
     class Meta:
         verbose_name = "AI 모델"
         verbose_name_plural = "AI 모델"
         constraints = [
+            # ⭐ ERD 의 UK1 + UK1 = 복합 UNIQUE
+            # kimchi-yolo11 + exp001 ✅ / kimchi-yolo11 + exp002 ✅ / kimchi-yolo11 + exp001 다시 ❌
+            models.UniqueConstraint(
+                fields=["name", "version"],
+                name="aimodel_name_version_unique",
+            ),
+            # 확신도는 0~1 사이만 (기존 코드의 안전장치를 새 이름에 맞춰 유지)
             models.CheckConstraint(
-                condition=Q(conf__gte=0) & Q(conf__lte=1),
-                name="aimodel_conf_0_1",
+                condition=Q(conf_threshold__gte=0) & Q(conf_threshold__lte=1),
+                name="aimodel_conf_threshold_0_1",
+            ),
+            # 이미지 크기는 0보다 커야 함
+            models.CheckConstraint(
+                condition=Q(imgsz__gt=0),
+                name="aimodel_imgsz_positive",
             ),
         ]
 
     def __str__(self):
-        return self.model_key
-
+        return f"{self.name} ({self.version})"   # 예: kimchi-yolo11 (exp001)
 
 # ─────────────────────────────────────────────
 # 검사 기록 (추론 시도 1회를 중심으로 붙음)
