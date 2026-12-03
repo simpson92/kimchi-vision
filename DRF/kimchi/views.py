@@ -32,7 +32,8 @@ class InspectionViewSet(ViewSet):
         serializer = InspectionSerializer(data=request.data)
 
         if serializer.is_valid():
-            serializer.save()
+            user = request.user if request.user.is_authenticated else None
+            serializer.save(user=user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

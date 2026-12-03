@@ -28,42 +28,35 @@ uploadButton.addEventListener("click", async () => {
     const formData = new FormData();
     formData.append("image", file);
 
-    const response = await fetch("/kimchi/api/inspections/", {
-        method: "POST",
-        body: formData,
-    });
-    const data = await response.json();
+    try {
+        const response = await api.post("/kimchi/api/inspections/", formData);
+        const data = response.data;
 
-    if (!response.ok) {
-        showResult("업로드 실패: " + JSON.stringify(data), "found");
-        return;
+        inspectionId = data.id;
+        preview.src = data.image;
+        preview.style.display = "block";
+        placeholder.style.display = "none";
+        inferenceButton.disabled = false;
+        result.className = "result";
+    } catch (error) {
+        showResult("업로드 실패: " + JSON.stringify(error.response?.data || {}), "found");
     }
-
-    inspectionId = data.id;
-    preview.src = data.image;
-    preview.style.display = "block";
-    placeholder.style.display = "none";
-    inferenceButton.disabled = false;
-    result.className = "result";
 });
 
 inferenceButton.addEventListener("click", async () => {
     showResult("검사 중...", "info");
 
-    const response = await fetch(`/kimchi/api/inspections/${inspectionId}/inference/`, {
-        method: "POST",
-    });
-    const data = await response.json();
+    try {
+        const response = await api.post(`/kimchi/api/inspections/${inspectionId}/inference/`);
+        const data = response.data;
 
-    if (!response.ok) {
-        showResult("추론 실패: " + data.detail, "found");
-        return;
-    }
-
-    if (data.has_foreign_object) {
-        const names = data.detections.map((d) => `${d.class_name} (${Math.round(d.confidence * 100)}%)`);
-        showResult("이물질 발견: " + names.join(", "), "found");
-    } else {
-        showResult("이물질 없음", "clean");
+        if (data.has_foreign_object) {
+            const names = data.detections.map((d) => `${d.class_name} (${Math.round(d.confidence * 100)}%)`);
+            showResult("이물질 발견: " + names.join(", "), "found");
+        } else {
+            showResult("이물질 없음", "clean");
+        }
+    } catch (error) {
+        showResult("추론 실패: " + (error.response?.data?.detail || "오류"), "found");
     }
 });
