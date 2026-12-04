@@ -2,7 +2,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 버전 | v1.1 |
+| 버전 | v1.2 |
 | 작성일 | 2026-12-04 |
 | 단계 | 교과 API 설계 05 — API 목록 및 엔드포인트 정의 |
 | 기준 화면 | 02 화면설계서 v2.2 (`/`, `/history/`, `/dashboard/`) |
@@ -18,15 +18,15 @@
 | A1 | 회원가입 | POST | `/accounts/api/signup/` | 누구나 | 공통 상단 | ✅ 있음 |
 | A2 | 로그인 | POST | `/accounts/api/login/` | 누구나 | 공통 상단 | ✅ 있음 |
 | A3 | 로그아웃 | POST | `/accounts/api/logout/` | 로그인 | 공통 상단 | ✅ 있음 |
-| A4 | 로그인 상태 확인 | GET | `/accounts/api/me/` | 누구나 | 공통 상단 | 🔧 `is_staff` 추가 |
+| A4 | 로그인 상태 확인 | GET | `/accounts/api/me/` | 누구나 | 공통 상단 | ✅ 있음 (`is_staff` 포함) |
 | I1 | 검사 실행 (추론 + 저장) | POST | `/inspections/api/inference/` | 로그인 | `/` | ✅ 있음 |
-| I2 | 검사 이력 목록 | GET | `/inspections/api/jobs/` | 로그인 (본인 것만) · `scope` · `user` 는 관리자 | `/history/`, `/dashboard/` | 📋 새로 |
-| I3 | 검사 상세 (+ 검출 박스) | GET | `/inspections/api/jobs/{job_id}/` | 본인 · 관리자 | `/history/`, `/dashboard/` | 📋 새로 |
-| I4 | 검사 이미지 | GET | `/inspections/api/jobs/{job_id}/image/` | 본인 · 관리자 | `/history/`, `/dashboard/` | 📋 새로 |
-| I5 | 검사 기록 삭제 | DELETE | `/inspections/api/jobs/{job_id}/` | **본인만** | `/history/` | 📋 새로 |
-| S1 | 요약 숫자 카드 | GET | `/dashboard/api/summary/` | 관리자 | `/dashboard/` | 📋 새로 |
-| S2 | 일별 OK / NG | GET | `/dashboard/api/daily/` | 관리자 | `/dashboard/` | 📋 새로 |
-| S3 | 클래스별 검출 수 | GET | `/dashboard/api/classes/` | 관리자 | `/dashboard/` | 📋 새로 |
+| I2 | 검사 이력 목록 | GET | `/inspections/api/jobs/` | 로그인 (본인 것만) · `scope` · `user` 는 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
+| I3 | 검사 상세 (+ 검출 박스) | GET | `/inspections/api/jobs/{job_id}/` | 본인 · 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
+| I4 | 검사 이미지 | GET | `/inspections/api/jobs/{job_id}/image/` | 본인 · 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
+| I5 | 검사 기록 **숨김** | DELETE | `/inspections/api/jobs/{job_id}/` | **본인만** | `/history/` | ✅ 있음 |
+| S1 | 요약 숫자 카드 | GET | `/dashboard/api/summary/` | 관리자 | `/dashboard/` | ✅ 있음 |
+| S2 | 일별 OK / NG | GET | `/dashboard/api/daily/` | 관리자 | `/dashboard/` | ✅ 있음 |
+| S3 | 클래스별 검출 수 | GET | `/dashboard/api/classes/` | 관리자 | `/dashboard/` | ✅ 있음 |
 | P1 | 검사 화면 | GET | `/` | 누구나 | - | ✅ 있음 |
 | P2 | 내 검사 이력 화면 | GET | `/history/` | 로그인 (아니면 `/` 로 이동) | - | 📋 새로 |
 | P3 | 대시보드 화면 | GET | `/dashboard/` | 관리자 (아니면 `/` 로 이동) | - | 📋 새로 |
@@ -34,18 +34,21 @@
 | - | AI 서버 상태 · 검출 | GET · POST | `:8001/health` · `:8001/predict` | 내부 (DRF 만 호출) | - | ✅ 있음 |
 
 - `jobs` = 검사 요청(InspectionJob). `{job_id}` 는 **요청 번호**입니다. 실패한 검사는 결과(InferenceEvent)가 없어서 결과 번호로는 찾을 수 없기 때문입니다.
-- 공개 이미지 주소 `/media/...` 는 없앱니다. 이미지는 I4 로만 받습니다. (NDA)
-
+- 공개 이미지 주소 `/media/...` 는 없앴습니다. 이미지는 I4 로만 받습니다. (NDA)
+- I5 는 실제 삭제가 아니라 **숨김**(`is_hidden`)입니다. 자세한 규칙은 13 API명세서 I5.
 ---
 
-## 2. 구현 메모 (다음 단계)
+## 2. 구현 위치
 
-| 할 일 | 위치 |
+| API | 위치 |
 | --- | --- |
-| I2 ~ I5 : 목록 · 상세 · 이미지 · 삭제 view, 권한 검사, 페이지네이션 | `inspections/views.py` · `serializers.py` · `urls.py` |
-| I5 의 파일 삭제 · 마트 재계산 | `inspections/services.py` (`delete_inspection()`), `dashboard/services.py` (`refresh_mart_for()`) |
-| S1 ~ S3 | `dashboard/views.py` · `urls.py` (+ `config/urls.py` 에 `dashboard/` 연결) |
-| A4 `is_staff` | `accounts/views.py` 의 `me_api` |
-| 공개 `/media/` 제거 | `config/urls.py` 의 `static(MEDIA_URL…)` 삭제 |
+| A4 | `accounts/views.py` 의 `me_api` |
+| I2 ~ I5 | `inspections/views.py` · `serializers.py` · `urls.py` (권한 공통 함수 `get_visible_job`) |
+| I5 숨김 칸 | `inspections/models.py` 의 `InspectionJob.is_hidden` (Migration `0002`) |
+| S1 ~ S3 | `dashboard/views.py` · `services.py` · `urls.py` (+ `config/urls.py` 에 `dashboard/` 연결) |
+| 공개 `/media/` 제거 | `config/urls.py` (`static(MEDIA_URL…)` 삭제) |
+| 테스트 | 각 앱 `tests.py` — 권한(본인 · 남 · 관리자 · 비로그인) × API 별 상태 코드 |
+
+| 남은 일 | 위치 |
+| --- | --- |
 | P2 · P3 화면 | `templates/inspections/history.html`, `templates/dashboard/main.html`, `static/js/history.js` · `dashboard.js` (Chart.js) |
-| 테스트 | 권한(본인 · 남 · 관리자 · 비로그인) × API 별 상태 코드 |
