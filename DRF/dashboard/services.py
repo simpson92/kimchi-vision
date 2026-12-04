@@ -1,9 +1,9 @@
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Count, Q
+from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 
-from inspections.models import InferenceEvent
+from inspections.models import DetectionResult, InferenceEvent, InspectionJob
 
 from .models import InspectionMart, LakehouseRaw
 
@@ -75,3 +75,64 @@ def save_lakehouse_raw(event, device, object_uri, file_sha256, payload) -> Lakeh
         file_sha256=file_sha256,
         raw_payload=payload,
     )
+
+
+def kst_range(date_from: date, date_to: date):
+    """한국 날짜 기간 → (시작 00:00, 끝 다음 날 00:00). 시작 ≤ 시각 < 끝"""
+    tz = timezone.get_current_timezone()
+    start = datetime.combine(date_from, time.min, tzinfo=tz)
+    end = datetime.combine(date_to, time.min, tzinfo=tz) + timedelta(days=1)
+    return start, end
+
+
+def percent(part, whole):
+    """비율(%) 소수 둘째 자리. 분모가 0이면 None"""
+    if not whole:
+        return None
+    return round(part / whole * 100, 2)
+
+
+def build_summary(date_from: date, date_to: date) -> dict:
+    """
+    [S1] 요약 숫자 카드
+    - 요청 수 · 실패율 · 평균 처리 시간 : InspectionJob (요청 시각 기준)
+    - OK · NG · UNKNOWN · 불량률 : InspectionMart (날짜 기준)
+    - 검출 이물 수 : DetectionResult (결과 시각 기준)
+    """
+    start, end = kst_range(date_from, date_to)
+
+    jobs = InspectionJob.objects.filter(requested_at__gte=start, requested_at__lt=end).aggregate(
+        total=Count("id"),
+        success=Count("id", filter=Q(status=InspectionJob.Status.SUCCESS)),
+        failed=Count("id", filter=Q(status=InspectionJob.Status.FAILED)),
+        avg_ms=Avg("duration_ms", filter=Q(status=InspectionJob.Status.SUCCESS)),
+    )
+
+    mart = InspectionMart.objects.filter(date__gte=date_from, date__lte=date_to).aggregate(
+        ok=Sum("ok_count"),
+        ng=Sum("ng_count"),
+        unknown=Sum("unknown_count"),
+    )
+    ok = mart["ok"] or 0
+    ng = mart["ng"] or 0
+    unknown = mart["unknown"] or 0
+
+    detection_count = DetectionResult.objects.filter(
+        inference__recorded_at__gte=start,
+        inference__recorded_at__lt=end,
+    ).count()
+
+    return {
+        "date_from": date_from,
+        "date_to": date_to,
+        "job_count": jobs["total"],
+        "success_count": jobs["success"],
+        "failed_count": jobs["failed"],
+        "ok_count": ok,
+        "ng_count": ng,
+        "unknown_count": unknown,
+        "defect_rate": percent(ng, ok + ng),
+        "failure_rate": percent(jobs["failed"], jobs["success"] + jobs["failed"]),
+        "detection_count": detection_count,
+        "avg_duration_ms": round(jobs["avg_ms"], 1) if jobs["avg_ms"] is not None else None,
+    }

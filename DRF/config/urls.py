@@ -10,6 +10,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),               # 회원가입 / 로그인
     path('inspections/', include('inspections.urls')),         # 검사 API
+    path('dashboard/', include('dashboard.urls')),
 ]
 
 # 개발(DEBUG) 중에만 업로드 이미지를 /media/... 주소로 볼 수 있게 함 (운영에서는 웹서버가 담당)
