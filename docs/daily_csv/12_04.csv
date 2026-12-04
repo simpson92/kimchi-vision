@@ -22,3 +22,4 @@
 2026-12-04,심준형,Fix,I5 DELETE 405 수정,job_detail_api 의 @api_view(['GET']) → ['GET' · 'DELETE'] · I5 숨김 API 가 405 로 막히던 문제 해결,완료,PR #16
 2026-12-04,심준형,Done,팀원 PR 리뷰 · 머지,Git 점검(#4) · 화면 · API 설계(#5) · I3(#10) · I5 칸(#12) · I5(#14) · I4(#15) 리뷰 후 머지,완료,PR #4 · #5 · #10 · #12 · #14 · #15
 2026-12-04,심준형,Todo,숨긴 기록 통계 포함 확인,I5 숨김(is_hidden) 기록도 S1 ~ S3 통계 · 마트에 포함되는지 테스트로 확인(is_hidden 으로 거르지 않기),예정,S1 ~ S3 · PR #14
+2026-12-04,심준형,Done,중복 코드 정리(리팩터링),JobListQuerySerializer 가 DateRangeQuerySerializer 상속(날짜 기간 검사 · DEFAULT_DAYS · MAX_DAYS 중복 제거) · 한국 날짜 범위 계산 kst_range 로 통일(job_list_api · build_daily_mart) · get_visible_job 중복 권한 검사 줄 제거 · import 주석 정리 · 동작 변화 없음 · 테스트 72개,완료,PR #18

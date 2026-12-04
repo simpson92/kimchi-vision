@@ -1,10 +1,8 @@
 import mimetypes
-from datetime import datetime, time, timedelta
 
 from django.core.files.storage import default_storage
 from django.http import FileResponse
 from django.shortcuts import render
-from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
@@ -14,12 +12,13 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from dashboard.services import kst_range
 from .models import InspectionJob
 from .serializers import (
     InferenceRequestSerializer,
-    JobDetailSerializer,       # I3 상세 (우리)
-    JobListQuerySerializer,    # I2 목록 쿼리 검사 (팀원)
-    JobListSerializer,         # I2 목록 한 줄 (팀원)
+    JobDetailSerializer,       # I3 상세 
+    JobListQuerySerializer,    # I2 목록 쿼리 검사 
+    JobListSerializer,         # I2 목록 한 줄 
 )
 from .services import InspectionError, run_inspection   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
 
@@ -103,8 +102,6 @@ def get_visible_job(request, job_id):
         raise NotFound("검사 기록을 찾을 수 없습니다.")
     if job.user_id != request.user.id and not request.user.is_staff:
         raise NotFound("검사 기록을 찾을 수 없습니다.")   # 남의 기록도 "없음"과 똑같이
-    if job.user_id != request.user.id and not request.user.is_staff:
-        raise NotFound("검사 기록을 찾을 수 없습니다.")   # 남의 기록도 "없음"과 똑같이
     if job.is_hidden and not request.user.is_staff:
         raise NotFound("검사 기록을 찾을 수 없습니다.")   # 숨긴 기록은 본인에게도 "없음" (관리자는 볼 수 있음)
     return job
@@ -183,9 +180,7 @@ def job_list_api(request):
     elif "scope" not in q:
         jobs = jobs.filter(user=request.user, is_hidden=False)
 
-    tz = timezone.get_current_timezone()
-    start = datetime.combine(q["date_from"], time.min, tzinfo=tz)
-    end = datetime.combine(q["date_to"], time.min, tzinfo=tz) + timedelta(days=1)
+    start, end = kst_range(q["date_from"], q["date_to"])
     jobs = jobs.filter(requested_at__gte=start, requested_at__lt=end)
 
     if "status" in q:
