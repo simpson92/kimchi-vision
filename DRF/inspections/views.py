@@ -1,15 +1,23 @@
+from datetime import datetime, time, timedelta
+
 from django.shortcuts import render
+from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
 from rest_framework.exceptions import NotFound
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from .models import InspectionJob
-from .serializers import InferenceRequestSerializer, JobDetailSerializer
 
-from .serializers import InferenceRequestSerializer
+from .models import InspectionJob
+from .serializers import (
+    InferenceRequestSerializer,
+    JobDetailSerializer,       # I3 상세 (우리)
+    JobListQuerySerializer,    # I2 목록 쿼리 검사 (팀원)
+    JobListSerializer,         # I2 목록 한 줄 (팀원)
+)
 from .services import InspectionError, run_inspection   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
 
 
@@ -71,7 +79,6 @@ def inference_api(request):
     )
 
 
-
 def get_visible_job(request, job_id):
     """
     job_id 로 검사 기록을 찾되, 볼 권한이 없으면 404
@@ -79,6 +86,7 @@ def get_visible_job(request, job_id):
     - 본인 기록 → OK
     - 관리자(is_staff) → 남의 기록도 OK
     - 그 외 (없는 번호 · 남의 기록) → 둘 다 똑같이 404
+      → "그 번호의 기록이 있긴 하다"는 사실조차 알려주지 않기 위해
     - I3 (상세) · I4 (이미지) 가 같이 씀
     """
     job = (
@@ -86,13 +94,17 @@ def get_visible_job(request, job_id):
         .select_related("user", "event__ai_model", "event__device")   # 1:1 · N:1 은 JOIN 으로 한 번에
         .prefetch_related("event__detections")                        # 1:N (박스들) 은 쿼리 1번 더
         .filter(pk=job_id)
-        .first()                                                      # 없으면 None
+        .first()
     )
     if job is None:
         raise NotFound("검사 기록을 찾을 수 없습니다.")
     if job.user_id != request.user.id and not request.user.is_staff:
         raise NotFound("검사 기록을 찾을 수 없습니다.")   # 남의 기록도 "없음"과 똑같이
     return job
+
+
+class JobPagination(PageNumberPagination):
+    page_size = 20
 
 
 @api_view(["GET"])
@@ -106,3 +118,42 @@ def job_detail_api(request, job_id):
     """
     job = get_visible_job(request, job_id)
     return Response(JobDetailSerializer(job).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def job_list_api(request):
+    """
+    [I2] 검사 이력 목록
+    GET /inspections/api/jobs/
+    """
+    query = JobListQuerySerializer(data=request.query_params)
+    query.is_valid(raise_exception=True)
+    q = query.validated_data
+
+    if ("scope" in q or "user" in q) and not request.user.is_staff:
+        return Response(
+            {"detail": "scope · user 는 관리자만 사용할 수 있습니다."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    jobs = InspectionJob.objects.select_related("user", "event")
+    if "user" in q:
+        jobs = jobs.filter(user__username=q["user"])
+    elif "scope" not in q:
+        jobs = jobs.filter(user=request.user)
+
+    tz = timezone.get_current_timezone()
+    start = datetime.combine(q["date_from"], time.min, tzinfo=tz)
+    end = datetime.combine(q["date_to"], time.min, tzinfo=tz) + timedelta(days=1)
+    jobs = jobs.filter(requested_at__gte=start, requested_at__lt=end)
+
+    if "status" in q:
+        jobs = jobs.filter(status=q["status"])
+    if "decision" in q:
+        jobs = jobs.filter(event__decision=q["decision"])
+
+    jobs = jobs.order_by("-requested_at", "-id")
+    paginator = JobPagination()
+    page = paginator.paginate_queryset(jobs, request)
+    return paginator.get_paginated_response(JobListSerializer(page, many=True).data)
