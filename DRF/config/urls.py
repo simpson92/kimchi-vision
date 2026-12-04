@@ -1,5 +1,3 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
@@ -13,6 +11,5 @@ urlpatterns = [
     path('dashboard/', include('dashboard.urls')),
 ]
 
-# 개발(DEBUG) 중에만 업로드 이미지를 /media/... 주소로 볼 수 있게 함 (운영에서는 웹서버가 담당)
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# 공개 /media/ 주소는 두지 않음 (NDA)
+# → 업로드 이미지는 로그인 · 권한 확인을 거치는 I4 (/inspections/api/jobs/{job_id}/image/) 로만 볼 수 있음
