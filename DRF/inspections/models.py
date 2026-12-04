@@ -145,6 +145,9 @@ class InspectionJob(models.Model):
     duration_ms = models.IntegerField("처리 시간 (ms)", null=True, blank=True)
     # ERD: error_msg TEXT NULL → 실패했을 때만
     error_msg = models.TextField("실패 이유", null=True, blank=True)
+    # ERD: is_hidden BOOLEAN → 사용자가 "삭제"를 누르면 True (실제로 지우지 않고 숨김)
+    # - 본인 이력 · 상세에서는 안 보이고, 관리자 · 통계 · 마트에는 그대로 남음 (품질 기록 보존)
+    is_hidden = models.BooleanField("숨김", default=False)
 
     class Meta:
         verbose_name = "검사 요청"

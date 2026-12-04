@@ -17,8 +17,8 @@ class AIModelAdmin(admin.ModelAdmin):
 
 @admin.register(InspectionJob)
 class InspectionJobAdmin(admin.ModelAdmin):
-    list_display = ("id", "user", "ai_model", "status", "img_path", "requested_at", "duration_ms")
-    list_filter = ("status", "ai_model")
+    list_display = ("id", "user", "ai_model", "status", "img_path", "requested_at", "duration_ms", "is_hidden")
+    list_filter = ("status", "ai_model", "is_hidden")
 
 
 class DetectionResultInline(admin.TabularInline):
