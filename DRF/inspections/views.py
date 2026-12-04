@@ -1,12 +1,17 @@
+from datetime import datetime, time, timedelta
+
 from django.shortcuts import render
+from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .serializers import InferenceRequestSerializer
+from .models import InspectionJob
+from .serializers import InferenceRequestSerializer, JobListQuerySerializer, JobListSerializer
 from .services import InspectionError, run_inspection   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
 
 
@@ -66,3 +71,46 @@ def inference_api(request):
         },
         status=status.HTTP_200_OK,
     )
+
+
+class JobPagination(PageNumberPagination):
+    page_size = 20
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def job_list_api(request):
+    """
+    [I2] 검사 이력 목록
+    GET /inspections/api/jobs/
+    """
+    query = JobListQuerySerializer(data=request.query_params)
+    query.is_valid(raise_exception=True)
+    q = query.validated_data
+
+    if ("scope" in q or "user" in q) and not request.user.is_staff:
+        return Response(
+            {"detail": "scope · user 는 관리자만 사용할 수 있습니다."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    jobs = InspectionJob.objects.select_related("user", "event")
+    if "user" in q:
+        jobs = jobs.filter(user__username=q["user"])
+    elif "scope" not in q:
+        jobs = jobs.filter(user=request.user)
+
+    tz = timezone.get_current_timezone()
+    start = datetime.combine(q["date_from"], time.min, tzinfo=tz)
+    end = datetime.combine(q["date_to"], time.min, tzinfo=tz) + timedelta(days=1)
+    jobs = jobs.filter(requested_at__gte=start, requested_at__lt=end)
+
+    if "status" in q:
+        jobs = jobs.filter(status=q["status"])
+    if "decision" in q:
+        jobs = jobs.filter(event__decision=q["decision"])
+
+    jobs = jobs.order_by("-requested_at", "-id")
+    paginator = JobPagination()
+    page = paginator.paginate_queryset(jobs, request)
+    return paginator.get_paginated_response(JobListSerializer(page, many=True).data)
