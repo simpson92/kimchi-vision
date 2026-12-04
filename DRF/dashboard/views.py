@@ -3,8 +3,7 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from .serializers import DateRangeQuerySerializer
-from .services import build_daily, build_summary
-
+from .services import build_classes, build_daily, build_summary
 
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
@@ -32,3 +31,17 @@ def daily_api(request):
     q = query.validated_data
 
     return Response(build_daily(q["date_from"], q["date_to"]))
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def classes_api(request):
+    """
+    [S3] 클래스별 검출 수
+    GET /dashboard/api/classes/
+    """
+    query = DateRangeQuerySerializer(data=request.query_params)
+    query.is_valid(raise_exception=True)
+    q = query.validated_data
+
+    return Response(build_classes(q["date_from"], q["date_to"]))
