@@ -163,3 +163,28 @@ def build_daily(date_from: date, date_to: date) -> dict:
         day += timedelta(days=1)
 
     return {"date_from": date_from, "date_to": date_to, "days": days}
+
+
+def build_classes(date_from: date, date_to: date) -> dict:
+    """
+    [S3] 클래스별 검출 수
+    - 원본 : DetectionResult (결과 시각 recorded_at 기준)
+    - detection_count : 이물 개수 / inspection_count : 그 이물이 1개 이상 나온 검사 수
+    - 검출 수가 많은 순서. 한 번도 안 나온 클래스는 빠짐
+    """
+    start, end = kst_range(date_from, date_to)
+
+    rows = (
+        DetectionResult.objects.filter(
+            inference__recorded_at__gte=start,
+            inference__recorded_at__lt=end,
+        )
+        .values("class_id", "class_name")
+        .annotate(
+            detection_count=Count("id"),
+            inspection_count=Count("inference", distinct=True),
+        )
+        .order_by("-detection_count", "class_id")
+    )
+
+    return {"date_from": date_from, "date_to": date_to, "classes": list(rows)}
