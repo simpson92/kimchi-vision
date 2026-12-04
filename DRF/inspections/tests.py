@@ -7,6 +7,7 @@ inspections 테스트 : 모델 제약조건 · 삭제 규칙 · 추론 API(저�
 """
 
 import io
+from datetime import timedelta
 import shutil
 import tempfile
 from unittest.mock import patch
@@ -15,6 +16,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.db.models import ProtectedError
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APITestCase
 
@@ -249,6 +251,113 @@ class InferenceApiTests(APITestCase):
         self.assertEqual(res.status_code, 400)
         self.assertEqual(InspectionJob.objects.count(), 0)
 
+
+class JobListApiTests(APITestCase):
+    """[I2] 검사 이력 목록 : 본인 것만 · 기간 · 필터 · 관리자 전용 쿼리 · 20개씩"""
+
+    url = "/inspections/api/jobs/"
+
+    def setUp(self):
+        self.me = User.objects.create_user("kimchi01", password="pw1234")
+        self.other = User.objects.create_user("kimchi02", password="pw1234")
+        self.admin = User.objects.create_user("admin01", password="pw1234", is_staff=True)
+        self.model = AIModel.objects.create(**MODEL_INFO)
+        self.device = Device.objects.create(name="web-upload", device_type="upload")
+
+    def make_job(self, user, decision="OK", days_ago=0, failed=False):
+        job = InspectionJob.objects.create(
+            user=user,
+            img_path="a.jpg",
+            requested_at=timezone.now() - timedelta(days=days_ago),
+            status=InspectionJob.Status.FAILED if failed else InspectionJob.Status.SUCCESS,
+        )
+        if not failed:
+            InferenceEvent.objects.create(
+                job=job, ai_model=self.model, device=self.device,
+                decision=decision, file_name="a.jpg", detection_count=0,
+            )
+        return job
+
+    def login(self, user):
+        self.client.force_authenticate(user)
+
+    def test_로그인_안_하면_403(self):
+        res = self.client.get(self.url)
+        self.assertEqual(res.status_code, 403)
+
+    def test_내_기록만_최신순으로_나옴(self):
+        old = self.make_job(self.me, days_ago=1)
+        new = self.make_job(self.me)
+        self.make_job(self.other)
+        self.login(self.me)
+
+        res = self.client.get(self.url)
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["count"], 2)
+        self.assertEqual([r["job_id"] for r in res.data["results"]], [new.id, old.id])
+
+    def test_실패한_검사도_나오고_결과_값은_null(self):
+        self.make_job(self.me, failed=True)
+        self.login(self.me)
+
+        row = self.client.get(self.url).data["results"][0]
+
+        self.assertEqual(row["status"], "FAILED")
+        self.assertIsNone(row["decision"])
+        self.assertIsNone(row["file_name"])
+
+    def test_기본은_최근_7일(self):
+        self.make_job(self.me, days_ago=6)
+        self.make_job(self.me, days_ago=8)
+        self.login(self.me)
+
+        res = self.client.get(self.url)
+
+        self.assertEqual(res.data["count"], 1)
+
+    def test_판정으로_거르면_실패_기록은_빠짐(self):
+        self.make_job(self.me, decision="NG")
+        self.make_job(self.me, decision="OK")
+        self.make_job(self.me, failed=True)
+        self.login(self.me)
+
+        res = self.client.get(self.url, {"decision": "NG"})
+
+        self.assertEqual(res.data["count"], 1)
+        self.assertEqual(res.data["results"][0]["decision"], "NG")
+
+    def test_일반_사용자가_scope_나_user_를_보내면_403(self):
+        self.login(self.me)
+        self.assertEqual(self.client.get(self.url, {"scope": "all"}).status_code, 403)
+        self.assertEqual(self.client.get(self.url, {"user": "kimchi02"}).status_code, 403)
+
+    def test_관리자는_scope_all_로_전체_user_로_특정_회원(self):
+        self.make_job(self.me)
+        self.make_job(self.other)
+        self.login(self.admin)
+
+        self.assertEqual(self.client.get(self.url, {"scope": "all"}).data["count"], 2)
+        res = self.client.get(self.url, {"user": "kimchi02"})
+        self.assertEqual(res.data["count"], 1)
+        self.assertEqual(res.data["results"][0]["username"], "kimchi02")
+
+    def test_날짜_형식이_틀리거나_순서가_거꾸로면_400(self):
+        self.login(self.me)
+        self.assertEqual(self.client.get(self.url, {"date_from": "2026/12/01"}).status_code, 400)
+        res = self.client.get(self.url, {"date_from": "2026-12-04", "date_to": "2026-12-01"})
+        self.assertEqual(res.status_code, 400)
+
+    def test_20개씩_나뉨(self):
+        for _ in range(21):
+            self.make_job(self.me)
+        self.login(self.me)
+
+        res = self.client.get(self.url)
+
+        self.assertEqual(res.data["count"], 21)
+        self.assertEqual(len(res.data["results"]), 20)
+        self.assertIsNotNone(res.data["next"])
 
 
 # ─────────────────────────────────────────────
