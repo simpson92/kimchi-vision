@@ -185,3 +185,62 @@ class DailyApiTests(APITestCase):
         self.client.force_authenticate(self.admin)
         res = self.client.get(self.url, {"date_from": "2026-12-04", "date_to": "2026-12-01"})
         self.assertEqual(res.status_code, 400)
+
+
+class ClassesApiTests(APITestCase):
+    """[S3] 클래스별 검출 수 : 관리자만 · 검출 수 / 검사 수 · 많은 순서 · 기간 밖 제외"""
+
+    url = "/dashboard/api/classes/"
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user("kimchi01", password="pw1234")
+        self.admin = User.objects.create_user("admin01", password="pw1234", is_staff=True)
+        self.model = AIModel.objects.create(
+            name="kimchi-yolo11", version="exp001", weights_path="w.pt", imgsz=1280, conf_threshold=0.25
+        )
+
+    def add_event(self, boxes, when=None):
+        """boxes : [(class_id, class_name), ...] 이물 1개당 1개"""
+        job = InspectionJob.objects.create(img_path="x.jpg", status="SUCCESS")
+        event = InferenceEvent.objects.create(
+            job=job, ai_model=self.model, decision="NG", file_name="x.jpg",
+            detection_count=len(boxes), recorded_at=when or timezone.now(),
+        )
+        for class_id, class_name in boxes:
+            DetectionResult.objects.create(
+                inference=event, class_id=class_id, class_name=class_name,
+                x1=1, y1=2, x2=3, y2=4, confidence=0.9,
+            )
+
+    def test_로그인_안_하거나_일반_사용자면_403(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_검출_수와_검사_수_많은_순서(self):
+        self.add_event([(3, "insect")] * 3)
+        self.add_event([(3, "insect"), (0, "leaf_paper")])
+        self.add_event([(0, "leaf_paper")])
+        self.client.force_authenticate(self.admin)
+
+        res = self.client.get(self.url)
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["classes"], [
+            {"class_id": 3, "class_name": "insect", "detection_count": 4, "inspection_count": 2},
+            {"class_id": 0, "class_name": "leaf_paper", "detection_count": 2, "inspection_count": 2},
+        ])
+
+    def test_기간_밖_검출은_빠진다(self):
+        self.add_event([(3, "insect")], when=datetime(2026, 11, 1, 12, 0, tzinfo=KST))
+        self.client.force_authenticate(self.admin)
+
+        res = self.client.get(self.url, {"date_from": "2026-12-01", "date_to": "2026-12-03"})
+
+        self.assertEqual(res.data["classes"], [])
+
+    def test_날짜가_틀리면_400(self):
+        self.client.force_authenticate(self.admin)
+        res = self.client.get(self.url, {"date_from": "2026-12-04", "date_to": "2026-12-01"})
+        self.assertEqual(res.status_code, 400)
