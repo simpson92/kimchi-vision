@@ -142,3 +142,46 @@ class SummaryApiTests(APITestCase):
         self.assertEqual(self.client.get(self.url, {"date_from": "2026/12/01"}).status_code, 400)
         res = self.client.get(self.url, {"date_from": "2026-12-04", "date_to": "2026-12-01"})
         self.assertEqual(res.status_code, 400)
+
+
+class DailyApiTests(APITestCase):
+    """[S2] 일별 OK / NG : 관리자만 · 빈 날은 0 · 날짜 순서"""
+
+    url = "/dashboard/api/daily/"
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user("kimchi01", password="pw1234")
+        self.admin = User.objects.create_user("admin01", password="pw1234", is_staff=True)
+
+    def test_로그인_안_하거나_일반_사용자면_403(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_검사가_없는_날도_0으로_채워서_날짜순(self):
+        InspectionMart.objects.create(date=date(2026, 12, 2), ok_count=3, ng_count=1, unknown_count=0, total_count=4)
+        self.client.force_authenticate(self.admin)
+
+        res = self.client.get(self.url, {"date_from": "2026-12-01", "date_to": "2026-12-03"})
+
+        self.assertEqual(res.status_code, 200)
+        days = res.data["days"]
+        self.assertEqual([d["date"] for d in days], [date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 3)])
+        self.assertEqual(days[0]["total_count"], 0)
+        self.assertEqual(days[1]["ok_count"], 3)
+        self.assertEqual(days[1]["ng_count"], 1)
+        self.assertEqual(days[2]["total_count"], 0)
+
+    def test_기본은_최근_7일_7줄(self):
+        self.client.force_authenticate(self.admin)
+
+        res = self.client.get(self.url)
+
+        self.assertEqual(len(res.data["days"]), 7)
+        self.assertEqual(res.data["days"][-1]["date"], timezone.localdate())
+
+    def test_날짜가_틀리면_400(self):
+        self.client.force_authenticate(self.admin)
+        res = self.client.get(self.url, {"date_from": "2026-12-04", "date_to": "2026-12-01"})
+        self.assertEqual(res.status_code, 400)
