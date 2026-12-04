@@ -1,0 +1,24 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-04,김하민,Fix,Git 점검 반영,추론 결과 DB 저장 연결(run_inspection) · 테스트 33개 · 문서 v2.1 · settings JWT 주석 정리,완료,PR #4
+2026-12-04,김하민,Docs,화면설계서 · API목록표,화면 /history/(내 검사 이력) · /dashboard/(관리자 대시보드) 추가 · API 목록(이력 · 대시보드 · 삭제) 작성,완료,PR #5 · docs/02 · docs/12
+2026-12-04,김하민,Done,기존 API curl 테스트,세션 + CSRF 흐름 확인 · 메인 접속 200(csrftoken 쿠키) · me 비로그인 false · 회원가입 201 · 로그인 200 · admin is_staff true · 쿠키 파일은 저장소 밖(/tmp),완료,A1 ~ A4
+2026-12-04,김하민,Done,팀원 PR 리뷰 · 머지,A4(#7) · I2(#8) · S1(#9) · S2(#11) · S3(#13) · I5 DELETE 수정(#16) 리뷰 후 머지,완료,PR #7 · #8 · #9 · #11 · #13 · #16
+2026-12-04,김하민,Done,I3 검사 상세 API,GET /inspections/api/jobs/{job_id}/ · 요청 → 결과 → 검출 박스 3단 중첩 · 본인 · 관리자만 조회(남의 기록 · 없는 번호 모두 404) · 실패 검사는 result null + error_msg · image_url = I4 주소 · get_visible_job 공통 함수 · 테스트 5개,완료,PR #10
+2026-12-04,김하민,Fix,object_uri 저장 경로,LakehouseRaw.object_uri 를 웹 주소(/media/...) 대신 저장 경로(uploads/...)로 저장 · dashboard/services.py 설명 갱신,완료,PR #10 · #15
+2026-12-04,김하민,Fix,main 병합 충돌 정리,feat/api-impl ← main(A4 · I2) 병합 · 충돌 5개(accounts views · inspections serializers · tests · urls · views) · Accept Both 시 job_list_api 데코레이터가 빠지는 문제 확인 후 정리 · 테스트 48개 OK,완료,PR #10
+2026-12-04,김하민,Done,I5 숨김 칸 추가,InspectionJob.is_hidden(default False) · 마이그레이션 0002_inspectionjob_is_hidden · 관리자 목록 · 필터에 숨김 표시 · 기존 데이터 유지(DB 초기화 없음),완료,PR #12
+2026-12-04,김하민,Done,I5 기록 숨김 API,DELETE /inspections/api/jobs/{job_id}/ → is_hidden = True(실제 삭제 안 함) · 204 · 남의 기록 404(일반) / 403(관리자) · 이미 숨김 404 · 진행 중 409 · I2 내 목록 · I3 상세에서 제외 · 관리자 · 통계 · 마트에는 유지 · 테스트 6개,완료,PR #14
+2026-12-04,김하민,Done,I4 검사 이미지 API,GET /inspections/api/jobs/{job_id}/image/ · get_visible_job 재사용(로그인 · 권한 · 숨김) · FileResponse 로 이미지 파일 응답 · 파일 없으면 404 · 공개 /media/ 주소 제거(NDA) · 테스트 5개 · 전체 59개,완료,PR #15
+2026-12-04,김하민,Fix,I5 DELETE 405 발견,PR #15 머지 후 테스트로 발견 · 데코레이터 순서 에러를 고치다 job_detail_api 가 @api_view(['GET']) 로 남아 DELETE 405 · I5 테스트 4개 실패 · 원인 공유 → 팀원이 PR #16 으로 수정 · 리뷰 후 머지 · 중복 권한 검사 줄 제거는 문서 PR 에 포함,완료,PR #15 후속 · PR #16
+2026-12-04,김하민,Docs,API 문서 숨김 반영,13 API명세서 v1.1(I5 실제 삭제 → 숨김 · I2 · I3 · I4 숨긴 기록 규칙 · 권한 표 I5 관리자 403) · 12 API목록표 v1.2(A4 · I2 ~ I5 · S1 ~ S3 ✅ · 구현 위치 표) · 11 설계변경이력 v2.4(삭제 → 숨김 · I4 · 공개 /media/ 제거 · object_uri · 세션 유지 · 다음 후보 숨김 복구) · 수정 완료 · PR 올리기 전,예정,docs/11 · docs/12 · docs/13
+2026-12-04,김하민,Todo,P2 · P3 화면,/history/ 내 검사 이력 화면 · /dashboard/ 관리자 대시보드 화면(Chart.js) 구현,예정,docs/02
+2026-12-04,김하민,Todo,로컬 브랜치 정리,backup/i3-before-merge · docs/screen-api-1204 삭제,예정,
+2026-12-04,심준형,Docs,API 문서 분리,12 API목록표 v1.1(API 목록 · 구현 메모만 남김) · 13 API명세서 신규(공통 규칙 · 요청 · 응답 · 상태 코드 이동 · 내용 변경 없음) · 11 설계변경이력 v2.3 추가,완료,PR #6 · docs/11 · docs/12 · docs/13
+2026-12-04,심준형,Done,A4 로그인 상태에 is_staff,me 응답에 is_staff 추가(화면이 대시보드 메뉴 표시 여부 판단) · 테스트 1개,완료,PR #7
+2026-12-04,심준형,Done,I2 검사 이력 목록 API,GET /inspections/api/jobs/ · 기본 내 기록 · 최근 7일 · 최신순 · 20개씩 · date_from · date_to · status · decision 필터 · 관리자만 scope=all · user(일반 사용자 403) · JobListQuerySerializer 로 쿼리 검사 · 테스트 9개,완료,PR #8
+2026-12-04,심준형,Done,S1 요약 숫자 카드 API,GET /dashboard/api/summary/ · 관리자만(IsAdminUser) · 요청 · 성공 · 실패 수 · OK · NG · UNKNOWN(마트 합계) · 불량률 · 실패율(분모 0이면 null) · 검출 수 · 평균 처리 시간 · 기본 최근 7일 · config/urls 에 dashboard/ 연결 · 테스트 5개,완료,PR #9
+2026-12-04,심준형,Done,S2 일별 OK / NG API,GET /dashboard/api/daily/ · 마트 기준 날짜별 OK · NG · UNKNOWN · 합계 · 검사 없는 날도 0으로 채워 날짜순 · 기본 최근 7일(7줄) · 테스트 4개,완료,PR #11
+2026-12-04,심준형,Done,S3 클래스별 검출 수 API,GET /dashboard/api/classes/ · 클래스별 검출 수(이물 개수) · 검사 수(그 이물이 1개 이상 나온 검사) · 많은 순서 · 기간은 결과 기록 시각 기준 · 테스트 4개,완료,PR #13
+2026-12-04,심준형,Fix,I5 DELETE 405 수정,job_detail_api 의 @api_view(['GET']) → ['GET' · 'DELETE'] · I5 숨김 API 가 405 로 막히던 문제 해결,완료,PR #16
+2026-12-04,심준형,Done,팀원 PR 리뷰 · 머지,Git 점검(#4) · 화면 · API 설계(#5) · I3(#10) · I5 칸(#12) · I5(#14) · I4(#15) 리뷰 후 머지,완료,PR #4 · #5 · #10 · #12 · #14 · #15
+2026-12-04,심준형,Todo,숨긴 기록 통계 포함 확인,I5 숨김(is_hidden) 기록도 S1 ~ S3 통계 · 마트에 포함되는지 테스트로 확인(is_hidden 으로 거르지 않기),예정,S1 ~ S3 · PR #14
