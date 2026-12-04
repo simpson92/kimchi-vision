@@ -487,3 +487,57 @@ class JobHideApiTests(APITestCase):
         pending = self.make_job(self.me, "PENDING")
         self.client.force_login(self.me)
         self.assertEqual(self.client.delete(self.url(pending)).status_code, 409)
+
+
+
+# ─────────────────────────────────────────────
+# I4. 검사 이미지 API
+# ─────────────────────────────────────────────
+
+@override_settings(MEDIA_ROOT=TEMP_MEDIA)       # 진짜 media/ 대신 임시 폴더에 저장
+class JobImageApiTests(APITestCase):
+    """GET /inspections/api/jobs/{job_id}/image/ — 권한은 I3 와 같고, 응답은 이미지 파일"""
+
+    def setUp(self):
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+
+        self.me = User.objects.create_user(username="me", password="pw1234")
+        self.other = User.objects.create_user(username="other", password="pw1234")
+        self.admin = User.objects.create_user(username="boss", password="pw1234", is_staff=True)
+
+        # 임시 media 폴더에 진짜 JPEG 1장 저장 → 그 경로를 기록에 넣음
+        path = default_storage.save("uploads/test/kimchi.jpg", ContentFile(make_image().read()))
+        self.job = InspectionJob.objects.create(user=self.me, img_path=path, status="SUCCESS")
+
+    def url(self, job):
+        return f"/inspections/api/jobs/{job.pk}/image/"
+
+    def test_로그인_안하면_403(self):
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 403)
+
+    def test_본인은_이미지_파일을_받는다(self):
+        self.client.force_login(self.me)
+        res = self.client.get(self.url(self.job))
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res["Content-Type"], "image/jpeg")
+        body = b"".join(res.streaming_content)             # FileResponse 는 나눠서 보냄 → 이어 붙이기
+        self.assertTrue(body.startswith(b"\xff\xd8"))       # JPEG 파일은 항상 FF D8 로 시작
+
+    def test_남의_기록은_404_관리자는_200(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 200)
+
+    def test_숨긴_기록은_본인에게_404(self):
+        self.job.is_hidden = True
+        self.job.save()
+        self.client.force_login(self.me)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 404)
+
+    def test_파일이_없으면_404(self):
+        missing = InspectionJob.objects.create(user=self.me, img_path="uploads/없는파일.jpg", status="FAILED")
+        self.client.force_login(self.me)
+        self.assertEqual(self.client.get(self.url(missing)).status_code, 404)
