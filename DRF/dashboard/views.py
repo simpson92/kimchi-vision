@@ -3,7 +3,7 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from .serializers import DateRangeQuerySerializer
-from .services import build_summary
+from .services import build_daily, build_summary
 
 
 @api_view(["GET"])
@@ -18,3 +18,17 @@ def summary_api(request):
     q = query.validated_data
 
     return Response(build_summary(q["date_from"], q["date_to"]))
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def daily_api(request):
+    """
+    [S2] 일별 OK / NG
+    GET /dashboard/api/daily/
+    """
+    query = DateRangeQuerySerializer(data=request.query_params)
+    query.is_valid(raise_exception=True)
+    q = query.validated_data
+
+    return Response(build_daily(q["date_from"], q["date_to"]))

@@ -136,3 +136,30 @@ def build_summary(date_from: date, date_to: date) -> dict:
         "detection_count": detection_count,
         "avg_duration_ms": round(jobs["avg_ms"], 1) if jobs["avg_ms"] is not None else None,
     }
+
+
+def build_daily(date_from: date, date_to: date) -> dict:
+    """
+    [S2] 일별 OK / NG
+    - 원본 : InspectionMart (날짜 1줄)
+    - 검사가 없는 날도 0으로 채워서 날짜 순서대로 (그래프 막대가 빠지지 않게)
+    """
+    marts = {
+        mart.date: mart
+        for mart in InspectionMart.objects.filter(date__gte=date_from, date__lte=date_to)
+    }
+
+    days = []
+    day = date_from
+    while day <= date_to:
+        mart = marts.get(day)
+        days.append({
+            "date": day,
+            "ok_count": mart.ok_count if mart else 0,
+            "ng_count": mart.ng_count if mart else 0,
+            "unknown_count": mart.unknown_count if mart else 0,
+            "total_count": mart.total_count if mart else 0,
+        })
+        day += timedelta(days=1)
+
+    return {"date_from": date_from, "date_to": date_to, "days": days}
