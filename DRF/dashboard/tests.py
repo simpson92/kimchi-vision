@@ -4,13 +4,16 @@ dashboard 테스트 : 일별 마트 집계 · 마트 제약조건
 실행 : python manage.py test dashboard
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APITestCase
 
-from inspections.models import AIModel, InferenceEvent, InspectionJob
+from inspections.models import AIModel, DetectionResult, InferenceEvent, InspectionJob
 
 from .models import InspectionMart
 from .services import build_daily_mart
@@ -63,3 +66,79 @@ class DailyMartTests(TestCase):
     def test_합계가_안_맞으면_DB가_막는다(self):
         with self.assertRaises(IntegrityError):
             InspectionMart.objects.create(date=date(2026, 1, 2), ok_count=1, ng_count=1, unknown_count=1, total_count=5)
+
+
+class SummaryApiTests(APITestCase):
+    """[S1] 요약 숫자 카드 : 관리자만 · 숫자 계산 · 빈 기간 · 날짜 오류"""
+
+    url = "/dashboard/api/summary/"
+
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user("kimchi01", password="pw1234")
+        self.admin = User.objects.create_user("admin01", password="pw1234", is_staff=True)
+        self.model = AIModel.objects.create(
+            name="kimchi-yolo11", version="exp001", weights_path="w.pt", imgsz=1280, conf_threshold=0.25
+        )
+
+    def add_job(self, decision=None, boxes=0, duration_ms=100):
+        if decision is None:
+            return InspectionJob.objects.create(img_path="x.jpg", status="FAILED")
+        job = InspectionJob.objects.create(img_path="x.jpg", status="SUCCESS", duration_ms=duration_ms)
+        event = InferenceEvent.objects.create(
+            job=job, ai_model=self.model, decision=decision, file_name="x.jpg", detection_count=boxes,
+        )
+        for _ in range(boxes):
+            DetectionResult.objects.create(
+                inference=event, class_id=3, class_name="insect", x1=1, y1=2, x2=3, y2=4, confidence=0.9
+            )
+        return job
+
+    def test_로그인_안_하거나_일반_사용자면_403(self):
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_숫자_계산(self):
+        self.add_job("OK", duration_ms=100)
+        self.add_job("NG", boxes=2, duration_ms=300)
+        self.add_job(None)
+        build_daily_mart(timezone.localdate())
+        self.client.force_authenticate(self.admin)
+
+        data = self.client.get(self.url).data
+
+        self.assertEqual(data["job_count"], 3)
+        self.assertEqual(data["success_count"], 2)
+        self.assertEqual(data["failed_count"], 1)
+        self.assertEqual(data["ok_count"], 1)
+        self.assertEqual(data["ng_count"], 1)
+        self.assertEqual(data["defect_rate"], 50.0)
+        self.assertEqual(data["failure_rate"], 33.33)
+        self.assertEqual(data["detection_count"], 2)
+        self.assertEqual(data["avg_duration_ms"], 200.0)
+
+    def test_검사가_없으면_0_이고_비율은_null(self):
+        self.client.force_authenticate(self.admin)
+
+        data = self.client.get(self.url).data
+
+        self.assertEqual(data["job_count"], 0)
+        self.assertIsNone(data["defect_rate"])
+        self.assertIsNone(data["failure_rate"])
+        self.assertIsNone(data["avg_duration_ms"])
+
+    def test_기본_기간은_최근_7일(self):
+        self.client.force_authenticate(self.admin)
+        today = timezone.localdate()
+
+        data = self.client.get(self.url).data
+
+        self.assertEqual(data["date_to"], today)
+        self.assertEqual(data["date_from"], today - timedelta(days=6))
+
+    def test_날짜가_틀리면_400(self):
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(self.url, {"date_from": "2026/12/01"}).status_code, 400)
+        res = self.client.get(self.url, {"date_from": "2026-12-04", "date_to": "2026-12-01"})
+        self.assertEqual(res.status_code, 400)
