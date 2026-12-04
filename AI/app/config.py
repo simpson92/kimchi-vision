@@ -19,8 +19,19 @@ DEFAULT_MODEL_PATH = (
 # 환경변수 MODEL_PATH 가 있으면 그 경로를 사용 (나중에 k8s 배포할 때 편함)
 MODEL_PATH = Path(os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH))
 
-# 화면/응답에 보여줄 모델 이름
-MODEL_NAME = "kimchi-yolo11-exp001"
+# 모델 이름 · 버전 (DRF 의 AIModel 테이블에 name + version 으로 기록됩니다)
+# 새로 학습한 모델로 바꾸면 MODEL_VERSION 만 바꾸면 DB 에 새 버전이 자동 등록됩니다.
+MODEL_BASE_NAME = "kimchi-yolo11"
+MODEL_VERSION = "exp001"
+
+# 화면/응답에 보여줄 모델 이름 (예: kimchi-yolo11-exp001)
+MODEL_NAME = f"{MODEL_BASE_NAME}-{MODEL_VERSION}"
+
+# DB 에 기록할 가중치 경로 : 저장소 안이면 저장소 기준 상대경로, 밖이면 절대경로
+try:
+    WEIGHTS_PATH_LABEL = MODEL_PATH.resolve().relative_to(REPO_DIR).as_posix()
+except ValueError:
+    WEIGHTS_PATH_LABEL = str(MODEL_PATH)
 
 # ------------------------------------------------------------
 # 추론 설정 (detection-model README 의 Final Model 기준)
