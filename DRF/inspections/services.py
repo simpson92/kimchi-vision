@@ -171,7 +171,7 @@ def run_inspection(user, image_file):
             save_lakehouse_raw(
                 event=event,
                 device=device,
-                object_uri=default_storage.url(img_path),
+                object_uri=img_path,
                 file_sha256=sha256,
                 payload=result,
             )
