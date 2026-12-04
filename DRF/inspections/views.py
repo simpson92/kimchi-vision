@@ -114,7 +114,7 @@ class JobPagination(PageNumberPagination):
     page_size = 20
 
 
-@api_view(["GET"])
+@api_view(["GET", "DELETE"])
 @permission_classes([IsAuthenticated])
 def job_detail_api(request, job_id):
     """
