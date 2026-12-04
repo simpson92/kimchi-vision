@@ -3,7 +3,16 @@ from functools import lru_cache
 
 from ultralytics import YOLO
 
-from .config import CONF, IMGSZ, MODEL_NAME, MODEL_PATH, NOT_DEFECT_CLASSES
+from .config import (
+    CONF,
+    IMGSZ,
+    MODEL_BASE_NAME,
+    MODEL_NAME,
+    MODEL_PATH,
+    MODEL_VERSION,
+    NOT_DEFECT_CLASSES,
+    WEIGHTS_PATH_LABEL,
+)
 
 
 @lru_cache(maxsize=1)
@@ -28,7 +37,10 @@ def predict(image):
         "is_defect": bool,
         "detections": [{"class_id": int, "label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
         "confidence": float,     # 이물 중 가장 높은 신뢰도
-        "model_name": str,
+        "model_name": str,       # 화면 표시용 (예: kimchi-yolo11-exp001)
+        "model": {               # DB(AIModel) 기록용 : 실제로 추론에 쓴 모델 정보
+            "name": str, "version": str, "weights_path": str, "imgsz": int, "conf_threshold": float,
+        },
         "inference_ms": float,
     }
     - bbox 는 원본 이미지 기준 픽셀 좌표
@@ -58,5 +70,12 @@ def predict(image):
         "detections": detections,
         "confidence": max((d["confidence"] for d in defects), default=0.0),
         "model_name": MODEL_NAME,
+        "model": {
+            "name": MODEL_BASE_NAME,
+            "version": MODEL_VERSION,
+            "weights_path": WEIGHTS_PATH_LABEL,
+            "imgsz": IMGSZ,
+            "conf_threshold": CONF,
+        },
         "inference_ms": inference_ms,
     }

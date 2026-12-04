@@ -1,3 +1,250 @@
-from django.test import TestCase
+"""
+inspections 테스트 : 모델 제약조건 · 삭제 규칙 · 추론 API(저장 흐름)
 
-# Create your tests here.
+실행 : python manage.py test inspections
+- AI 서버는 켜지 않습니다. analyze_image 를 가짜(mock)로 바꿔서 원하는 결과를 돌려주게 합니다.
+- 업로드 이미지는 임시 폴더에 저장했다가 테스트가 끝나면 지웁니다. (진짜 media/ 를 더럽히지 않음)
+"""
+
+import io
+import shutil
+import tempfile
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError
+from django.db.models import ProtectedError
+from django.test import TestCase, override_settings
+from PIL import Image
+from rest_framework.test import APITestCase
+
+from ai_gateway.services import AIServerError
+from dashboard.models import InspectionMart, LakehouseRaw
+
+from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
+
+User = get_user_model()
+TEMP_MEDIA = tempfile.mkdtemp()
+
+# 가짜 AI 결과 (실제 AI 서버 응답 모양과 같음)
+MODEL_INFO = {"name": "kimchi-yolo11", "version": "exp001", "weights_path": "w.pt", "imgsz": 1280, "conf_threshold": 0.25}
+DEFECT_RESULT = {
+    "is_defect": True,
+    "detections": [
+        {"class_id": 3, "label": "insect", "confidence": 0.91, "bbox": [10.0, 20.0, 50.0, 60.0]},
+        {"class_id": 0, "label": "leaf", "confidence": 0.55, "bbox": [70.0, 80.0, 90.0, 99.0]},
+    ],
+    "confidence": 0.91,
+    "model_name": "kimchi-yolo11-exp001",
+    "model": MODEL_INFO,
+    "inference_ms": 35.2,
+}
+CLEAN_RESULT = {**DEFECT_RESULT, "is_defect": False, "detections": [], "confidence": 0.0}
+
+
+def make_image(name="kimchi.jpg"):
+    """메모리에서 작은 JPEG 이미지 파일 만들기"""
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48), "green").save(buffer, "JPEG")
+    buffer.seek(0)
+    buffer.name = name
+    return buffer
+
+
+# ─────────────────────────────────────────────
+# 1. 모델 : DB 가 잘못된 값을 막는지
+# ─────────────────────────────────────────────
+
+class ModelConstraintTests(TestCase):
+    def setUp(self):
+        self.model = AIModel.objects.create(**{**MODEL_INFO, "conf_threshold": 0.25})
+        self.job = InspectionJob.objects.create(img_path="uploads/a.jpg")
+
+    def make_event(self, **kwargs):
+        data = {"job": self.job, "ai_model": self.model, "decision": "OK", "file_name": "a.jpg", "detection_count": 0}
+        return InferenceEvent.objects.create(**{**data, **kwargs})
+
+    def test_같은_이름이라도_버전이_다르면_저장(self):
+        AIModel.objects.create(**{**MODEL_INFO, "version": "exp002"})
+        self.assertEqual(AIModel.objects.count(), 2)
+
+    def test_같은_이름_같은_버전은_막힘(self):
+        with self.assertRaises(IntegrityError):
+            AIModel.objects.create(**MODEL_INFO)
+
+    def test_확신도_기준점은_0에서_1(self):
+        with self.assertRaises(IntegrityError):
+            AIModel.objects.create(**{**MODEL_INFO, "version": "bad", "conf_threshold": 1.5})
+
+    def test_요청_상태는_정해진_값만(self):
+        with self.assertRaises(IntegrityError):
+            InspectionJob.objects.create(img_path="x.jpg", status="DONE")
+
+    def test_새_요청은_PENDING_으로_시작(self):
+        self.assertEqual(self.job.status, InspectionJob.Status.PENDING)
+
+    def test_요청_1건에_결과는_1건만(self):
+        self.make_event()
+        with self.assertRaises(IntegrityError):
+            self.make_event()
+
+    def test_판정은_OK_NG_UNKNOWN_만(self):
+        with self.assertRaises(IntegrityError):
+            self.make_event(decision="MAYBE")
+
+    def test_event_id_는_자동으로_만들어짐(self):
+        event = self.make_event()
+        self.assertTrue(event.event_id.startswith("evt_"))
+
+
+class DeleteRuleTests(TestCase):
+    """on_delete 규칙 : 회원 SET_NULL / 모델 · 장치 PROTECT / 요청 → 결과 CASCADE"""
+
+    def setUp(self):
+        self.user = User.objects.create_user("kimchi01", password="pw1234")
+        self.model = AIModel.objects.create(**MODEL_INFO)
+        self.device = Device.objects.create(name="web-upload", device_type="upload")
+        self.job = InspectionJob.objects.create(user=self.user, ai_model=self.model, img_path="a.jpg")
+        self.event = InferenceEvent.objects.create(
+            job=self.job, ai_model=self.model, device=self.device,
+            decision="NG", file_name="a.jpg", detection_count=1,
+        )
+        DetectionResult.objects.create(
+            inference=self.event, class_id=3, class_name="insect", x1=1, y1=2, x2=3, y2=4, confidence=0.9
+        )
+
+    def test_회원이_탈퇴해도_검사_기록은_남는다(self):
+        self.user.delete()
+        self.job.refresh_from_db()
+        self.assertIsNone(self.job.user)
+
+    def test_쓴_기록이_있는_AI_모델은_삭제_불가(self):
+        with self.assertRaises(ProtectedError):
+            self.model.delete()
+
+    def test_쓴_기록이_있는_장치는_삭제_불가(self):
+        with self.assertRaises(ProtectedError):
+            self.device.delete()
+
+    def test_요청을_지우면_결과와_박스도_같이_지워진다(self):
+        self.job.delete()
+        self.assertEqual(InferenceEvent.objects.count(), 0)
+        self.assertEqual(DetectionResult.objects.count(), 0)
+
+
+# ─────────────────────────────────────────────
+# 2. 추론 API : 결과가 DB 에 제대로 저장되는지
+# ─────────────────────────────────────────────
+
+@override_settings(MEDIA_ROOT=TEMP_MEDIA)
+class InferenceApiTests(APITestCase):
+    url = "/inspections/api/inference/"
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(TEMP_MEDIA, ignore_errors=True)   # 테스트용 업로드 이미지 정리
+
+    def setUp(self):
+        self.user = User.objects.create_user("kimchi01", password="pw1234")
+        self.client.force_authenticate(self.user)   # 로그인한 상태로 요청
+
+    def post_image(self, name="kimchi.jpg"):
+        return self.client.post(self.url, {"image": make_image(name)}, format="multipart")
+
+    def test_로그인_안_하면_403_이고_아무것도_저장_안_됨(self):
+        self.client.force_authenticate(None)
+        res = self.post_image()
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(InspectionJob.objects.count(), 0)
+
+    @patch("inspections.services.analyze_image", return_value=DEFECT_RESULT)
+    def test_이물이_있으면_NG_로_전부_저장(self, mock_ai):
+        res = self.post_image("김치 사진.jpg")
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["decision"], "NG")
+
+        # 요청 → 성공
+        job = InspectionJob.objects.get(pk=res.data["job_id"])
+        self.assertEqual(job.status, InspectionJob.Status.SUCCESS)
+        self.assertEqual(job.user, self.user)
+        self.assertIsNotNone(job.duration_ms)
+        self.assertTrue(job.img_path.startswith("uploads/"))
+
+        # 결과 → 판정 · 원래 파일명 · 박스 수 · 최고 확신도
+        event = job.event
+        self.assertEqual(event.event_id, res.data["event_id"])
+        self.assertEqual(event.file_name, "김치 사진.jpg")
+        self.assertEqual(event.detection_count, 2)
+        self.assertEqual(event.confidence, 0.91)
+        self.assertEqual(event.rule_version, "v1")
+        self.assertEqual(event.device.name, "web-upload")
+
+        # 박스 2개 → class_id / class_name 까지
+        boxes = sorted(event.detections.values_list("class_id", "class_name"))
+        self.assertEqual(boxes, [(0, "leaf"), (3, "insect")])
+
+        # 원본 → 이미지 위치 · 해시 · AI 응답 그대로
+        raw = event.raw
+        self.assertEqual(len(raw.file_sha256), 64)
+        self.assertEqual(raw.raw_payload["model_name"], "kimchi-yolo11-exp001")
+
+        # AI 모델은 AI 서버가 알려준 name + version 으로 자동 등록
+        self.assertEqual(job.ai_model.version, "exp001")
+        self.assertEqual(job.ai_model.imgsz, 1280)
+
+        # 오늘 마트가 바로 갱신됨
+        mart = InspectionMart.objects.get(date=event.recorded_at.astimezone().date())
+        self.assertEqual((mart.ng_count, mart.total_count), (1, 1))
+
+    @patch("inspections.services.analyze_image", return_value=CLEAN_RESULT)
+    def test_이물이_없으면_OK_이고_확신도는_NULL(self, mock_ai):
+        res = self.post_image()
+
+        self.assertEqual(res.data["decision"], "OK")
+        event = InferenceEvent.objects.get(event_id=res.data["event_id"])
+        self.assertEqual(event.detection_count, 0)
+        self.assertIsNone(event.confidence)
+
+    @patch("inspections.services.analyze_image", return_value=DEFECT_RESULT)
+    def test_여러_번_검사해도_장치와_모델은_1줄씩(self, mock_ai):
+        self.post_image()
+        self.post_image()
+        self.assertEqual(InspectionJob.objects.count(), 2)
+        self.assertEqual(Device.objects.count(), 1)
+        self.assertEqual(AIModel.objects.count(), 1)
+
+    @patch("inspections.services.analyze_image", side_effect=AIServerError("connection refused"))
+    def test_AI_서버_실패하면_503_이고_요청은_FAILED_로_남음(self, mock_ai):
+        res = self.post_image()
+
+        self.assertEqual(res.status_code, 503)
+        job = InspectionJob.objects.get(pk=res.data["job_id"])
+        self.assertEqual(job.status, InspectionJob.Status.FAILED)
+        self.assertIn("connection refused", job.error_msg)
+        self.assertIsNone(job.ai_model)                       # 어떤 모델인지 모르니 NULL
+        self.assertEqual(InferenceEvent.objects.count(), 0)   # 실패한 요청에는 결과 없음
+
+    @patch("dashboard.services.LakehouseRaw.objects.create", side_effect=RuntimeError("디스크 가득"))
+    @patch("inspections.services.analyze_image", return_value=DEFECT_RESULT)
+    def test_저장_중_실패하면_결과는_전부_취소되고_요청만_FAILED(self, mock_ai, mock_raw):
+        # assertLogs : 에러 로그가 남는지 확인 + 테스트 화면에 긴 에러가 찍히지 않게 받아냄
+        with self.assertLogs("inspections.services", level="ERROR"):
+            res = self.post_image()
+
+        self.assertEqual(res.status_code, 500)
+        job = InspectionJob.objects.get(pk=res.data["job_id"])
+        self.assertEqual(job.status, InspectionJob.Status.FAILED)
+        # 트랜잭션 덕분에 반쪽짜리 기록(결과만 있고 원본 없음)이 남지 않음
+        self.assertEqual(InferenceEvent.objects.count(), 0)
+        self.assertEqual(DetectionResult.objects.count(), 0)
+        self.assertEqual(LakehouseRaw.objects.count(), 0)
+
+    def test_이미지가_아니면_400_이고_아무것도_저장_안_됨(self):
+        fake = io.BytesIO(b"this is not an image")
+        fake.name = "bad.jpg"
+        res = self.client.post(self.url, {"image": fake}, format="multipart")
+
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(InspectionJob.objects.count(), 0)

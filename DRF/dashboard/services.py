@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from inspections.models import InferenceEvent
 
-from .models import InspectionMart
+from .models import InspectionMart, LakehouseRaw
 
 
 def build_daily_mart(target_date: date) -> InspectionMart:
@@ -51,3 +51,27 @@ def build_daily_mart(target_date: date) -> InspectionMart:
 def build_today_mart() -> InspectionMart:
     """오늘(한국 시간) 마트 만들기 — 관리자 버튼이나 스케줄러에서 부르기 편하게"""
     return build_daily_mart(timezone.localdate())
+
+
+def refresh_mart_for(recorded_at: datetime) -> InspectionMart:
+    """
+    [검사 직후 마트 갱신]
+    - 추론 결과가 저장된 시각(recorded_at)의 한국 날짜 마트를 다시 계산
+    - 집계 쿼리 1번이라 검사할 때마다 불러도 부담이 적음
+    """
+    return build_daily_mart(timezone.localdate(recorded_at))
+
+
+def save_lakehouse_raw(event, device, object_uri, file_sha256, payload) -> LakehouseRaw:
+    """
+    [원본 보관] 추론 결과 1건 → 레이크하우스 원본 1줄
+    - object_uri : 원본 이미지 위치 (예: /media/uploads/2026/12/04/abc.jpg)
+    - payload    : AI 서버 응답 JSON 그대로 (나중에 재처리 · 재학습 근거)
+    """
+    return LakehouseRaw.objects.create(
+        inference=event,
+        device=device,
+        object_uri=object_uri,
+        file_sha256=file_sha256,
+        raw_payload=payload,
+    )

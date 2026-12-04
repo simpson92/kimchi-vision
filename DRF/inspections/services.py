@@ -1,0 +1,195 @@
+import hashlib
+import logging
+import time
+import uuid
+from pathlib import Path
+
+from django.core.files.storage import default_storage
+from django.db import transaction
+from django.utils import timezone
+
+from ai_gateway.services import AIServerError, analyze_image, load_image
+from dashboard.services import refresh_mart_for, save_lakehouse_raw
+
+from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
+
+logger = logging.getLogger(__name__)
+
+# 웹에서 올린 이미지는 모두 이 장치 1대에서 온 것으로 기록합니다.
+WEB_UPLOAD_DEVICE_NAME = "web-upload"
+
+# 판정 규칙 버전 : 아래 decide() 의 규칙을 바꾸면 이 값도 올립니다. (v1 → v2)
+RULE_VERSION = "v1"
+
+
+class InspectionError(Exception):
+    """
+    [검사 실패]
+    - 실패해도 InspectionJob 은 FAILED 로 DB 에 남아 있습니다. (job 으로 확인 가능)
+    - status_code : view 가 그대로 HTTP 응답 코드로 사용
+    """
+
+    def __init__(self, job, message, status_code):
+        super().__init__(message)
+        self.job = job
+        self.message = message
+        self.status_code = status_code
+
+
+# ─────────────────────────────────────────────
+# 작은 도우미 함수들
+# ─────────────────────────────────────────────
+
+def save_upload(image_file):
+    """
+    [업로드 이미지 저장]
+    - media/uploads/연/월/일/랜덤이름.jpg 로 저장 (원래 파일명은 InferenceEvent.file_name 에 따로 기록)
+    - 랜덤 이름을 쓰는 이유 : 한글 · 공백 · 같은 이름 파일이 섞여도 덮어쓰지 않게
+    - 저장하면서 SHA-256 지문도 계산 (LakehouseRaw.file_sha256)
+    """
+    image_file.seek(0)
+    sha256 = hashlib.sha256(image_file.read()).hexdigest()
+
+    ext = Path(image_file.name).suffix.lower() or ".jpg"
+    today = timezone.localdate()
+    name = f"uploads/{today:%Y/%m/%d}/{uuid.uuid4().hex}{ext}"
+
+    image_file.seek(0)
+    saved_path = default_storage.save(name, image_file)   # 실제로 저장된 경로 (겹치면 Django 가 이름을 바꿔줌)
+    return saved_path, sha256
+
+
+def get_web_upload_device():
+    """웹 업로드 장치를 가져오고, 없으면 처음 한 번 만들어 둠"""
+    device, _ = Device.objects.get_or_create(
+        name=WEB_UPLOAD_DEVICE_NAME,
+        defaults={"device_type": Device.DeviceType.UPLOAD},
+    )
+    return device
+
+
+def get_or_register_ai_model(model_info):
+    """
+    [AI 모델 기록]
+    - AI 서버가 알려준 name + version 으로 찾고, 처음 보는 버전이면 새로 등록
+    - 그래서 AI 서버에서 모델을 바꾸면(MODEL_VERSION) DB 에도 새 버전이 자동으로 생김
+    """
+    ai_model, _ = AIModel.objects.get_or_create(
+        name=model_info["name"],
+        version=model_info["version"],
+        defaults={
+            "weights_path": model_info["weights_path"],
+            "imgsz": model_info["imgsz"],
+            "conf_threshold": model_info["conf_threshold"],
+        },
+    )
+    return ai_model
+
+
+def decide(result):
+    """
+    [판정 규칙 v1]
+    - 이물(is_defect)이 하나라도 있으면 NG, 없으면 OK
+    - UNKNOWN 은 아직 규칙이 없습니다. (팀에서 기준이 정해지면 여기에 추가하고 RULE_VERSION 을 v2 로)
+    """
+    return InferenceEvent.Decision.NG if result["is_defect"] else InferenceEvent.Decision.OK
+
+
+def elapsed_ms(start):
+    return int((time.perf_counter() - start) * 1000)
+
+
+def mark_failed(job, message, start):
+    """요청을 실패로 기록 (어디서 실패했는지 error_msg 에 남김)"""
+    job.status = InspectionJob.Status.FAILED
+    job.error_msg = message
+    job.duration_ms = elapsed_ms(start)
+    job.save(update_fields=["status", "error_msg", "duration_ms"])
+
+
+# ─────────────────────────────────────────────
+# 검사 1회 전체 흐름
+# ─────────────────────────────────────────────
+
+def run_inspection(user, image_file):
+    """
+    [검사 실행] 이미지 1장 → 검사 기록 저장까지
+
+    1. 이미지 저장 + 검사 요청(Job) 기록 ... PENDING
+    2. AI 서버 호출 .......................... 실패하면 FAILED (+ error_msg) 로 남기고 InspectionError
+    3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
+    4. 오늘 마트 갱신
+
+    반환 : (job, event, image, result)
+    """
+    start = time.perf_counter()
+
+    # 1️⃣ 요청부터 기록 : AI 가 실패해도 "요청이 들어왔었다"는 사실은 남아야 함
+    img_path, sha256 = save_upload(image_file)
+    job = InspectionJob.objects.create(user=user, img_path=img_path)
+
+    # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
+    try:
+        image = load_image(image_file)
+        result = analyze_image(image)
+    except AIServerError as error:
+        mark_failed(job, f"AI 서버 오류: {error}", start)
+        raise InspectionError(job, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.", 503) from error
+
+    # 3️⃣ 결과 저장 : 하나라도 실패하면 전부 취소(rollback) → 반쪽짜리 기록이 남지 않음
+    try:
+        with transaction.atomic():
+            ai_model = get_or_register_ai_model(result["model"])
+            device = get_web_upload_device()
+
+            detections = result["detections"]
+            event = InferenceEvent.objects.create(
+                job=job,
+                ai_model=ai_model,
+                device=device,
+                decision=decide(result),
+                file_name=image_file.name[:255],
+                detection_count=len(detections),
+                # 박스가 없으면 "최고 확신도"가 없으므로 NULL (AI 서버는 0.0 을 줌)
+                confidence=result["confidence"] if result["is_defect"] else None,
+                rule_version=RULE_VERSION,
+            )
+
+            # 박스 여러 개를 쿼리 1번으로 저장 (bulk_create)
+            DetectionResult.objects.bulk_create([
+                DetectionResult(
+                    inference=event,
+                    class_id=d["class_id"],
+                    class_name=d["label"],
+                    x1=d["bbox"][0], y1=d["bbox"][1], x2=d["bbox"][2], y2=d["bbox"][3],
+                    confidence=d["confidence"],
+                )
+                for d in detections
+            ])
+
+            # 원본 보관은 dashboard 앱의 일이라 dashboard 의 함수에 맡김
+            save_lakehouse_raw(
+                event=event,
+                device=device,
+                object_uri=default_storage.url(img_path),
+                file_sha256=sha256,
+                payload=result,
+            )
+
+            job.ai_model = ai_model
+            job.status = InspectionJob.Status.SUCCESS
+            job.duration_ms = elapsed_ms(start)
+            job.save(update_fields=["ai_model", "status", "duration_ms"])
+    except Exception as error:
+        # 트랜잭션 안의 저장은 모두 취소됨 → Job 만 FAILED 로 남김
+        logger.exception("검사 결과 저장 실패 (job=%s)", job.pk)
+        mark_failed(job, f"결과 저장 오류: {error}", start)
+        raise InspectionError(job, "검사 결과를 저장하지 못했습니다.", 500) from error
+
+    # 4️⃣ 오늘 마트 갱신 (실패해도 검사 자체는 성공이므로 로그만 남김)
+    try:
+        refresh_mart_for(event.recorded_at)
+    except Exception:
+        logger.exception("마트 갱신 실패 (event=%s)", event.event_id)
+
+    return job, event, image, result
