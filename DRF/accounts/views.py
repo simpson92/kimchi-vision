@@ -122,6 +122,7 @@ def me_api(request):
             "is_authenticated": True,
             "id": request.user.id,
             "username": request.user.username,
+            "is_staff": request.user.is_staff,
         })
 
     return Response({"is_authenticated": False})
