@@ -423,3 +423,67 @@ class JobDetailApiTests(APITestCase):
     def test_관리자는_남의_기록도_본다(self):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(self.url(self.job)).status_code, 200)
+
+
+
+# ─────────────────────────────────────────────
+# I5. 검사 기록 숨김 API
+# ─────────────────────────────────────────────
+
+class JobHideApiTests(APITestCase):
+    """DELETE /inspections/api/jobs/{job_id}/ — 실제로 지우지 않고 숨김"""
+
+    def setUp(self):
+        self.me = User.objects.create_user(username="me", password="pw1234")
+        self.other = User.objects.create_user(username="other", password="pw1234")
+        self.admin = User.objects.create_user(username="boss", password="pw1234", is_staff=True)
+        self.model = AIModel.objects.create(**MODEL_INFO)
+        self.job = self.make_job(self.me, "SUCCESS")
+
+    def make_job(self, user, job_status):
+        return InspectionJob.objects.create(
+            user=user, ai_model=self.model, img_path="uploads/x.jpg", status=job_status
+        )
+
+    def url(self, job):
+        return f"/inspections/api/jobs/{job.pk}/"
+
+    def test_새_요청은_숨김이_아님(self):
+        self.assertFalse(self.job.is_hidden)             # default=False 확인
+
+    def test_로그인_안하면_403(self):
+        self.assertEqual(self.client.delete(self.url(self.job)).status_code, 403)
+
+    def test_본인이_숨기면_204_이고_DB_에는_남는다(self):
+        self.client.force_login(self.me)
+        res = self.client.delete(self.url(self.job))
+
+        self.assertEqual(res.status_code, 204)
+        self.job.refresh_from_db()                       # DB 에서 다시 읽기
+        self.assertTrue(self.job.is_hidden)              # 지워지지 않고 숨김만
+        self.assertEqual(InspectionJob.objects.count(), 1)
+
+    def test_숨긴_기록은_내_목록과_상세에서_사라지고_관리자는_본다(self):
+        self.client.force_login(self.me)
+        self.client.delete(self.url(self.job))
+
+        self.assertEqual(self.client.get("/inspections/api/jobs/").data["count"], 0)    # 목록 (I2)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 404)          # 상세 (I3)
+        self.assertEqual(self.client.delete(self.url(self.job)).status_code, 404)       # 두 번 숨기기
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 200)
+        self.assertEqual(self.client.get("/inspections/api/jobs/", {"scope": "all"}).data["count"], 1)
+
+    def test_남의_기록은_일반_사용자_404_관리자_403(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.delete(self.url(self.job)).status_code, 404)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.delete(self.url(self.job)).status_code, 403)
+        self.job.refresh_from_db()
+        self.assertFalse(self.job.is_hidden)             # 둘 다 실패 → 그대로
+
+    def test_진행_중인_검사는_409(self):
+        pending = self.make_job(self.me, "PENDING")
+        self.client.force_login(self.me)
+        self.assertEqual(self.client.delete(self.url(pending)).status_code, 409)
