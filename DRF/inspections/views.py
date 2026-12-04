@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import status
 from rest_framework.decorators import api_view, parser_classes, permission_classes
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -100,6 +100,10 @@ def get_visible_job(request, job_id):
         raise NotFound("검사 기록을 찾을 수 없습니다.")
     if job.user_id != request.user.id and not request.user.is_staff:
         raise NotFound("검사 기록을 찾을 수 없습니다.")   # 남의 기록도 "없음"과 똑같이
+    if job.user_id != request.user.id and not request.user.is_staff:
+        raise NotFound("검사 기록을 찾을 수 없습니다.")   # 남의 기록도 "없음"과 똑같이
+    if job.is_hidden and not request.user.is_staff:
+        raise NotFound("검사 기록을 찾을 수 없습니다.")   # 숨긴 기록은 본인에게도 "없음" (관리자는 볼 수 있음)
     return job
 
 
@@ -111,14 +115,47 @@ class JobPagination(PageNumberPagination):
 @permission_classes([IsAuthenticated])
 def job_detail_api(request, job_id):
     """
-    [I3] 검사 상세 (+ 검출 박스)
-    GET /inspections/api/jobs/{job_id}/
+    GET    /inspections/api/jobs/{job_id}/ → [I3] 검사 상세 (+ 검출 박스)
+    DELETE /inspections/api/jobs/{job_id}/ → [I5] 검사 기록 숨김
 
+    - 같은 주소(같은 기록)에 방법(Method)만 다름 → 한 view 에서 나눠서 처리
     - 로그인 안 함 → 403 / 없는 번호 · 남의 기록(관리자 제외) → 404
     """
     job = get_visible_job(request, job_id)
+
+    if request.method == "DELETE":
+        return hide_job(request, job)
+
     return Response(JobDetailSerializer(job).data)
 
+
+def hide_job(request, job):
+    """
+    [I5] 검사 기록 숨김 — 실제로 지우지 않고 is_hidden = True 로만 바꿈
+
+    - 본인 이력 · 상세에서는 사라지지만, DB · 이미지 · 마트(대시보드 숫자)는 그대로
+      → 품질 기록 보존 (나중에 "왜 그날 NG 가 많았지?" 를 추적할 수 있게)
+    """
+    # 1️⃣ 본인만 숨길 수 있음 — 관리자는 남의 기록을 "볼 수는" 있지만 숨길 수는 없음 → 403
+    #    (일반 사용자의 남의 기록은 get_visible_job 에서 이미 404)
+    if job.user_id != request.user.id:
+        raise PermissionDenied("본인 기록만 삭제할 수 있습니다.")
+
+    # 2️⃣ 이미 숨긴 기록 → 본인 입장에서는 "없는" 기록 → 404
+    #    (관리자는 get_visible_job 을 통과하므로, 관리자 본인 기록은 여기서 한 번 더 확인)
+    if job.is_hidden:
+        raise NotFound("검사 기록을 찾을 수 없습니다.")
+
+    # 3️⃣ 아직 진행 중인 검사 → 409 Conflict (지금 상태와 충돌)
+    if job.status == InspectionJob.Status.PENDING:
+        return Response({"detail": "진행 중인 검사는 삭제할 수 없습니다."}, status=status.HTTP_409_CONFLICT)
+
+    # 4️⃣ 숨김 처리 — update_fields : 이 칸만 UPDATE (다른 칸은 건드리지 않음)
+    job.is_hidden = True
+    job.save(update_fields=["is_hidden"])
+
+    # 204 No Content : 성공했고, 돌려줄 본문은 없음
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -141,7 +178,7 @@ def job_list_api(request):
     if "user" in q:
         jobs = jobs.filter(user__username=q["user"])
     elif "scope" not in q:
-        jobs = jobs.filter(user=request.user)
+        jobs = jobs.filter(user=request.user, is_hidden=False)
 
     tz = timezone.get_current_timezone()
     start = datetime.combine(q["date_from"], time.min, tzinfo=tz)
