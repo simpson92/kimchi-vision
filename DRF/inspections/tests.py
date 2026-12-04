@@ -248,3 +248,69 @@ class InferenceApiTests(APITestCase):
 
         self.assertEqual(res.status_code, 400)
         self.assertEqual(InspectionJob.objects.count(), 0)
+
+
+
+# ─────────────────────────────────────────────
+# I3. 검사 상세 API
+# ─────────────────────────────────────────────
+
+class JobDetailApiTests(APITestCase):
+    """GET /inspections/api/jobs/{job_id}/ — 권한(본인 · 남 · 관리자 · 비로그인) + 응답 모양"""
+
+    def setUp(self):
+        # 테스트용 임시 DB 에 사용자 3명 (나 · 남 · 관리자)
+        self.me = User.objects.create_user(username="me", password="pw1234")
+        self.other = User.objects.create_user(username="other", password="pw1234")
+        self.admin = User.objects.create_user(username="boss", password="pw1234", is_staff=True)
+        model = AIModel.objects.create(**MODEL_INFO)
+
+        # 성공한 검사 1개 (박스 2개)
+        self.job = InspectionJob.objects.create(
+            user=self.me, ai_model=model, img_path="uploads/x.jpg", status="SUCCESS", duration_ms=120
+        )
+        event = InferenceEvent.objects.create(
+            job=self.job, ai_model=model, decision="NG", file_name="a.jpg", detection_count=2, confidence=0.91
+        )
+        DetectionResult.objects.create(inference=event, class_id=3, class_name="insect",
+                                       x1=10, y1=20, x2=50, y2=60, confidence=0.91)
+        DetectionResult.objects.create(inference=event, class_id=0, class_name="leaf",
+                                       x1=70, y1=80, x2=90, y2=99, confidence=0.55)
+
+        # 실패한 검사 1개 (결과 없음)
+        self.failed = InspectionJob.objects.create(
+            user=self.me, ai_model=model, img_path="uploads/y.jpg", status="FAILED", error_msg="AI 서버 오류"
+        )
+
+    def url(self, job):
+        return f"/inspections/api/jobs/{job.pk}/"
+
+    def test_로그인_안하면_403(self):
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 403)
+
+    def test_본인은_결과와_박스를_본다(self):
+        self.client.force_login(self.me)          # 로그인한 것으로 처리 (비밀번호 과정 생략)
+        res = self.client.get(self.url(self.job))
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["image_url"], f"/inspections/api/jobs/{self.job.pk}/image/")
+        self.assertEqual(res.data["result"]["decision"], "NG")
+        self.assertEqual(res.data["result"]["ai_model"], {"name": "kimchi-yolo11", "version": "exp001"})
+        self.assertEqual(len(res.data["result"]["detections"]), 2)
+        self.assertIn([10.0, 20.0, 50.0, 60.0], [d["bbox"] for d in res.data["result"]["detections"]])
+
+    def test_실패한_검사는_result_가_null(self):
+        self.client.force_login(self.me)
+        res = self.client.get(self.url(self.failed))
+        self.assertEqual(res.status_code, 200)
+        self.assertIsNone(res.data["result"])
+        self.assertEqual(res.data["error_msg"], "AI 서버 오류")
+
+    def test_남의_기록과_없는_번호는_똑같이_404(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 404)
+        self.assertEqual(self.client.get("/inspections/api/jobs/99999/").status_code, 404)
+
+    def test_관리자는_남의_기록도_본다(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 200)
