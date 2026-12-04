@@ -129,6 +129,11 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
 
+# 업로드 이미지 저장 위치 (검사 요청 이미지 → media/uploads/연/월/일/)
+# media/ 는 NDA 데이터라 .gitignore 로 Git 에서 제외되어 있습니다.
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
@@ -142,8 +147,9 @@ MAILERS = {
 AUTH_USER_MODEL = 'accounts.User'
 
 # DRF 기본 설정
-# - 지금은 세션 로그인(Django 기본 로그인) 사용
-# - 5번 JWT 단계에서 JWTAuthentication 으로 교체 예정
+# - 세션 로그인(Django 기본 로그인) 사용 : 로그인하면 sessionid 쿠키 발급
+# - JWT 는 나중 단계(F-17)에서 검토 — 그때 DEFAULT_AUTHENTICATION_CLASSES 에 추가
+# - 기본 권한은 AllowAny, 로그인이 필요한 API 는 view 에서 IsAuthenticated 로 따로 막음
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
