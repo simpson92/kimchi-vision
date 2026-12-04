@@ -1,5 +1,8 @@
+import mimetypes
 from datetime import datetime, time, timedelta
 
+from django.core.files.storage import default_storage
+from django.http import FileResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -194,3 +197,34 @@ def job_list_api(request):
     paginator = JobPagination()
     page = paginator.paginate_queryset(jobs, request)
     return paginator.get_paginated_response(JobListSerializer(page, many=True).data)
+
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def job_image_api(request, job_id):
+    """
+    [I4] 검사 이미지
+    GET /inspections/api/jobs/{job_id}/image/
+
+    - 공개 /media/ 주소 대신, 로그인 · 권한 확인을 거친 뒤에만 이미지를 돌려줌 (NDA)
+    - 권한 규칙은 I3 와 똑같음 → get_visible_job 재사용
+      (로그인 안 함 403 / 없는 번호 · 남의 기록 · 숨긴 기록 404, 관리자는 볼 수 있음)
+    - 응답은 JSON 이 아니라 이미지 파일 그대로 → 화면에서 <img src="이 주소"> 로 바로 사용
+    """
+    job = get_visible_job(request, job_id)
+
+    # 1️⃣ 디스크에 파일이 있는지 — 기록은 있는데 파일이 지워졌으면 404
+    #    img_path 예: "uploads/2026/12/04/abc.jpg" (media 폴더 기준 저장 경로)
+    if not job.img_path or not default_storage.exists(job.img_path):
+        raise NotFound("이미지 파일을 찾을 수 없습니다.")
+
+    # 2️⃣ 확장자로 종류 추측 (abc.jpg → image/jpeg, abc.png → image/png)
+    content_type, _ = mimetypes.guess_type(job.img_path)
+
+    # 3️⃣ FileResponse : 파일을 조금씩 나눠서 보냄 (큰 이미지도 메모리를 한꺼번에 쓰지 않음)
+    #    파일은 응답이 끝나면 Django 가 알아서 닫아 줌
+    return FileResponse(
+        default_storage.open(job.img_path, "rb"),
+        content_type=content_type or "application/octet-stream",
+    )

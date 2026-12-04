@@ -65,7 +65,8 @@ def refresh_mart_for(recorded_at: datetime) -> InspectionMart:
 def save_lakehouse_raw(event, device, object_uri, file_sha256, payload) -> LakehouseRaw:
     """
     [원본 보관] 추론 결과 1건 → 레이크하우스 원본 1줄
-    - object_uri : 원본 이미지 위치 (예: /media/uploads/2026/12/04/abc.jpg)
+    - object_uri : 원본 이미지가 저장된 위치 (media 폴더 기준, 예: uploads/2026/12/04/abc.jpg)
+                   웹 주소가 아님 — 화면에 보여줄 때는 로그인 확인 API(I4)를 거침
     - payload    : AI 서버 응답 JSON 그대로 (나중에 재처리 · 재학습 근거)
     """
     return LakehouseRaw.objects.create(
