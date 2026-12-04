@@ -6,9 +6,8 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from ai_gateway.services import AIServerError, analyze_image, load_image   # AI 서버 호출은 통로(ai_gateway)에 맡김
-
 from .serializers import InferenceRequestSerializer
+from .services import InspectionError, run_inspection   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
 
 
 @ensure_csrf_cookie
@@ -34,34 +33,36 @@ def inference_api(request):
     - 로그인 후 사용 가능
     - image : ⑤ 파일 불러오기로 선택한 이미지
     - 실제 추론은 FastAPI AI 서버(AI/, :8001)가 담당 → ai_gateway 를 통해 호출
+    - 결과는 DB 에 저장됩니다 : InspectionJob → InferenceEvent → DetectionResult · LakehouseRaw
+      (흐름은 inspections/services.py 의 run_inspection 참고)
     """
 
-    # 1️⃣ 요청 검사
+    # 1️⃣ 요청 검사 (이미지가 아니거나 10MB 초과면 여기서 400, DB 에는 아무것도 안 남음)
     serializer = InferenceRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
     image_file = serializer.validated_data["image"]
 
-    # 2️⃣ 이미지 읽기
-    image = load_image(image_file)
-
-    # 3️⃣ AI 분석 (ai_gateway → FastAPI 서버)
-    # AI 서버가 꺼져 있거나 응답이 없으면 503
+    # 2️⃣ 검사 실행 + 저장
+    # 실패해도 검사 요청(Job)은 FAILED 로 남고, 그 번호(job_id)를 응답에 같이 돌려줌
     try:
-        result = analyze_image(image)
-    except AIServerError:
+        job, event, image, result = run_inspection(request.user, image_file)
+    except InspectionError as error:
         return Response(
-            {"detail": "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요."},
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            {"detail": error.message, "job_id": error.job.pk},
+            status=error.status_code,
         )
 
-    # 4️⃣ 결과 반환
+    # 3️⃣ 결과 반환 (화면이 쓰던 값은 그대로 + 저장된 기록 번호 추가)
     return Response(
         {
             "file_name": image_file.name,
             "width": image.width,
             "height": image.height,
             **result,
+            "job_id": job.pk,
+            "event_id": event.event_id,
+            "decision": event.decision,
         },
         status=status.HTTP_200_OK,
     )

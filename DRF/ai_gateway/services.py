@@ -36,6 +36,7 @@ def analyze_image(image):
         "detections": [{"class_id": int, "label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
         "confidence": float,
         "model_name": str,
+        "model": {"name": str, "version": str, "weights_path": str, "imgsz": int, "conf_threshold": float},
         "inference_ms": float,
     }
 
@@ -59,13 +60,19 @@ def analyze_image(image):
     except requests.RequestException as error:
         raise AIServerError(str(error)) from error
 
-    data = response.json()
-
     # 3️⃣ 필요한 값만 꺼내서 반환 (파일 이름 · 크기는 DRF 가 원본 기준으로 채움)
-    return {
-        "is_defect": data["is_defect"],
-        "detections": data["detections"],
-        "confidence": data["confidence"],
-        "model_name": data["model_name"],
-        "inference_ms": data["inference_ms"],
-    }
+    # 응답에 값이 빠져 있으면(KeyError) AI 서버가 예전 코드로 실행 중인 경우가 대부분 → 재시작 안내
+    try:
+        data = response.json()
+        return {
+            "is_defect": data["is_defect"],
+            "detections": data["detections"],
+            "confidence": data["confidence"],
+            "model_name": data["model_name"],
+            "model": data["model"],
+            "inference_ms": data["inference_ms"],
+        }
+    except (ValueError, KeyError, TypeError) as error:
+        raise AIServerError(
+            f"AI 서버 응답 형식이 다릅니다 ({error}). AI 서버를 최신 코드로 재시작하세요."
+        ) from error
