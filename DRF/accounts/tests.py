@@ -49,6 +49,7 @@ class LoginTests(APITestCase):
         me = self.client.get("/accounts/api/me/")
         self.assertTrue(me.data["is_authenticated"])
         self.assertEqual(me.data["username"], "kimchi01")
+        self.assertFalse(me.data["is_staff"])
 
     def test_비밀번호_틀리면_400(self):
         res = self.client.post("/accounts/api/login/", {"username": "kimchi01", "password": "wrong"}, format="json")
@@ -65,3 +66,10 @@ class LoginTests(APITestCase):
     def test_로그인_안_하고_로그아웃하면_403(self):
         res = self.client.post("/accounts/api/logout/")
         self.assertEqual(res.status_code, 403)
+
+    def test_관리자면_me_의_is_staff_가_True(self):
+        User.objects.create_user(username="admin01", password="pw1234", is_staff=True)
+        self.client.post("/accounts/api/login/", {"username": "admin01", "password": "pw1234"}, format="json")
+
+        me = self.client.get("/accounts/api/me/")
+        self.assertTrue(me.data["is_staff"])
