@@ -1,0 +1,9 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-02,심준형,Done,레포 생성 · 초기 코드 옮기기,kimchi-vision 저장소 생성 · DRF 서버와 kimchi 모듈(detection-model · labeling-qa-tool · presentation) 복사 · .venv · db.sqlite3 제외,완료,6fb4669
+2026-12-02,심준형,Done,사진 업로드 API,Inspection 모델 · DRF 설정 · MEDIA 설정 · multipart 이미지 업로드,완료,be48ab8
+2026-12-02,심준형,Done,추론 API · 검사 화면,추론 API · 검사 화면 템플릿 · static js/css 분리 · fetch 로 업로드 → 추론 → 결과 표시,완료,677d5a2
+2026-12-02,심준형,Done,custom User · CRUD 뼈대,accounts 앱 custom User(AUTH_USER_MODEL) · ViewSet + Router 로 CRUD 뼈대 · db.sqlite3 초기화,완료,3881277
+2026-12-02,심준형,Done,검사 기록 · 회원 API,Inspection 에 user · created_at 추가 · 목록 · 상세 · 삭제 · SimpleJWT 회원가입 · 로그인 · me API,완료,f03d33e
+2026-12-02,심준형,Done,공통 템플릿 (9-1),base · navbar · footer 템플릿 · base.css,완료,c167071
+2026-12-02,심준형,Done,로그인 · 회원가입 화면 (9-2),login · signup 화면 · api.js · auth.js · accounts API 를 /accounts/api/ 로 분리,완료,e590d90
+2026-12-02,심준형,Todo,보류 항목,페이지네이션(강의 5번) · pre-commit 은 일단 보류,보류,
