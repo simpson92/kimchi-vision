@@ -73,3 +73,63 @@ class LoginTests(APITestCase):
 
         me = self.client.get("/accounts/api/me/")
         self.assertTrue(me.data["is_staff"])
+
+
+
+class JWTTests(APITestCase):
+    def setUp(self):
+        User.objects.create_user("kimchi01", password="pw1234")
+
+    def get_tokens(self):
+        res = self.client.post("/accounts/api/token/", {"username": "kimchi01", "password": "pw1234"}, format="json")
+        return res.data["access"], res.data["refresh"]
+
+    def test_토큰_발급_성공하면_access_와_refresh(self):
+        res = self.client.post("/accounts/api/token/", {"username": "kimchi01", "password": "pw1234"}, format="json")
+
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("access", res.data)
+        self.assertIn("refresh", res.data)
+
+    def test_토큰_발급_비밀번호_틀리면_401(self):
+        res = self.client.post("/accounts/api/token/", {"username": "kimchi01", "password": "wrong"}, format="json")
+        self.assertEqual(res.status_code, 401)
+
+    def test_access_로_me_가_로그인_상태(self):
+        access, _ = self.get_tokens()
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + access)
+
+        me = self.client.get("/accounts/api/me/")
+        self.assertTrue(me.data["is_authenticated"])
+        self.assertEqual(me.data["username"], "kimchi01")
+
+    def test_잘못된_access_면_401(self):
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer abc")
+
+        me = self.client.get("/accounts/api/me/")
+        self.assertEqual(me.status_code, 401)
+
+    def test_refresh_로_새_access_발급(self):
+        _, refresh = self.get_tokens()
+
+        res = self.client.post("/accounts/api/token/refresh/", {"refresh": refresh}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("access", res.data)
+
+    def test_로그아웃하면_refresh_재사용_불가(self):
+        access, refresh = self.get_tokens()
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + access)
+
+        res = self.client.post("/accounts/api/logout/", {"refresh": refresh}, format="json")
+        self.assertEqual(res.status_code, 200)
+
+        self.client.credentials()
+        again = self.client.post("/accounts/api/token/refresh/", {"refresh": refresh}, format="json")
+        self.assertEqual(again.status_code, 401)
+
+    def test_로그아웃에_잘못된_refresh_가_와도_200(self):
+        access, _ = self.get_tokens()
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer " + access)
+
+        res = self.client.post("/accounts/api/logout/", {"refresh": "abc"}, format="json")
+        self.assertEqual(res.status_code, 200)
