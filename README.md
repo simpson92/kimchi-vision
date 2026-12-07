@@ -1,0 +1,161 @@
+# kimchi-vision · Vision AI 김치 이물 검사 웹 시스템
+
+김치 사진을 올리면 AI(YOLO11)가 이물(나뭇잎 · 플라스틱 · 벌레 등)을 찾아 **정상(OK) / 불량(NG)** 을 판정하고, 검사 기록을 저장해 관리자가 통계로 확인하는 웹 서비스입니다.
+
+---
+
+## 1. 프로젝트 소개 및 개발 목적
+
+- **문제**: 김치 생산 라인에서 이물 검사를 사람이 눈으로 하면 놓치는 경우가 생기고, 검사 결과가 기록으로 남지 않습니다.
+- **목적**: 이전 교과에서 학습한 김치 이물 검출 모델을 웹 서비스로 연결해, 누구나 사진 한 장으로 검사하고 그 결과를 DB 에 남겨 통계로 볼 수 있게 합니다.
+- **범위**: 웹 업로드 검사 · 회원 · 검사 이력 · 관리자 통계. 나중에 컨베이어 카메라 이미지를 받는 라이브 검사로 확장합니다.
+
+---
+
+## 2. 주요 기능
+
+| 기능 | 설명 | 상태 |
+| --- | --- | --- |
+| 회원가입 · 로그인 | ID · PW 회원가입, JWT 토큰 로그인 (Access 30분 · Refresh 1일, 만료 시 자동 갱신, 로그아웃 시 Refresh 폐기) | ✅ |
+| AI 검사 | 이미지 업로드 → FastAPI 추론 → 판정 · 확신도 · 검출 목록 표시 | ✅ |
+| 검사 기록 저장 | 요청 · 결과 · 검출 상세 · 원본을 한 번에 저장, 실패도 기록, 일별 마트 자동 갱신 | ✅ |
+| 검사 이력 API | 내 기록 목록 · 상세 · 이미지 · 숨김, 관리자는 전체 이력 | ✅ API · 📋 화면 |
+| 관리자 통계 API | 요약 숫자 · 일별 OK/NG · 이물 종류별 검출 수 | ✅ API · 📋 화면 |
+| 검출 박스 표시 | 이미지 위에 이물 위치 그리기 | 📋 예정 |
+
+전체 기능 목록(F-01 ~ F-19)은 [01_기능정의서](docs/01_기능정의서.md) 2장에 있습니다.
+
+---
+
+## 3. 사용 기술 및 개발 환경
+
+| 구분 | 기술 |
+| --- | --- |
+| 웹 서버 | Python 3.12, Django 6, Django REST Framework, SimpleJWT |
+| AI 서버 | FastAPI, Uvicorn, Ultralytics YOLO11, PyTorch |
+| 화면 | Django Template, HTML · CSS · JavaScript, axios |
+| DB | SQLite (개발) → PostgreSQL (전환 예정) |
+| 패키지 관리 | uv |
+| 개발 환경 | Windows + WSL2 (Ubuntu), VSCode, Git · GitHub |
+
+---
+
+## 4. 시스템 아키텍처
+
+```mermaid
+flowchart LR
+    U["브라우저<br/>HTML · JS (api.js)"] -->|"JWT Bearer<br/>:8000"| D["Django · DRF<br/>accounts · inspections · dashboard"]
+    D -->|"ai_gateway<br/>POST /predict"| A["FastAPI · AI 서버<br/>YOLO11 (:8001)"]
+    A -->|"검출 결과 JSON"| D
+    D -->|"ORM"| DB[("DB<br/>운영 테이블 · 원본 · 마트")]
+    D -->|"이미지 파일"| M["media/uploads/"]
+```
+
+- Django 만 DB 에 저장하고 판정(OK / NG)을 내립니다. FastAPI 는 추론만 합니다.
+- FastAPI 는 `127.0.0.1` 로만 열어 Django 만 호출합니다.
+- 데이터는 원본(Bronze) → 운영 테이블(Silver) → 일별 마트(Gold) 로 쌓입니다. ([03_테이블명세서](docs/03_테이블명세서.md) 5장)
+
+---
+
+## 5. 프로젝트 디렉토리 구조
+
+```
+kimchi-vision/
+├── README.md
+├── docs/                         설계 문서 (아래 8장)
+│   └── images/                   ERD · 화면 설계 이미지
+├── DRF/                          Django 웹 서버 (:8000)
+│   ├── config/                   settings.py · urls.py
+│   ├── accounts/                 회원가입 · 로그인 · JWT
+│   ├── inspections/              검사 화면 · 추론 API · 검사 기록 (services.py 에 검사 흐름)
+│   ├── ai_gateway/               FastAPI 호출 통로
+│   ├── dashboard/                원본 · 마트 · 관리자 통계
+│   ├── templates/                base.html · inspections/main.html
+│   └── static/                   css/style.css · js/api.js · auth.js · inference.js
+├── AI/                           FastAPI AI 서버 (:8001)
+│   └── app/                      main.py · model.py · config.py
+└── kimchi/                       이전 교과 결과 (모델 학습 · 평가 · 라벨링 도구)
+    └── detection-model/          학습 코드 · 결과 · 모델 (가중치 *.pt 는 Git 제외)
+```
+
+---
+
+## 6. 실제 구현 화면
+
+검사 화면 설계 (Figma)
+
+![검사 화면 Figma](docs/images/screen_desktop1_figma.png)
+
+> 실행 화면 캡처는 `docs/images/` 에 추가합니다. (로그인 · 검사 결과 · 이력 · 대시보드)
+
+---
+
+## 7. 프로젝트 실행 방법
+
+검사를 하려면 **두 서버를 모두** 켜야 합니다. 터미널을 2개 열어 각각 실행합니다.
+
+### 준비
+
+- Python 3.12 이상, [uv](https://docs.astral.sh/uv/)
+- 모델 가중치 `final_best.pt` 를 아래 위치에 넣기 (`.pt` 는 NDA 라 Git 에 없음)
+
+```
+kimchi/detection-model/models/final/final_best.pt
+```
+
+### AI 서버 (FastAPI, 8001)
+
+```bash
+cd AI
+```
+```bash
+uv sync
+```
+```bash
+uv run uvicorn app.main:app --reload --port 8001
+```
+
+확인: http://127.0.0.1:8001/health
+
+### 웹 서버 (Django, 8000)
+
+```bash
+cd DRF
+```
+```bash
+uv sync
+```
+```bash
+uv run python manage.py migrate
+```
+```bash
+uv run python manage.py runserver
+```
+
+접속: http://127.0.0.1:8000
+
+관리자 통계 API 와 Admin(`/admin/`)은 관리자 계정이 필요합니다.
+
+```bash
+uv run python manage.py createsuperuser
+```
+
+### 테스트
+
+```bash
+uv run python manage.py test
+```
+
+---
+
+## 8. 설계 문서 링크
+
+| 문서 | 내용 |
+| --- | --- |
+| [01_기능정의서](docs/01_기능정의서.md) | 무엇을 개발하는가? 서비스 범위 · 기능 ID · 판정 기준 |
+| [02_ERD](docs/02_ERD.md) | 데이터를 어떻게 연결하는가? 개념 · 논리 · 물리 ERD · Lakehouse · Mart 구조 |
+| [03_테이블명세서](docs/03_테이블명세서.md) | 데이터를 어떻게 저장하고 계산하는가? 테이블 · KPI · Lakehouse · Mart · 매핑 |
+| [04_API명세서](docs/04_API명세서.md) | 어떤 데이터를 주고받는가? API 목록 · 요청 · 응답 · 인증 · 권한 |
+| [05_화면설계서](docs/05_화면설계서.md) | 화면에서 어떻게 동작하는가? 화면 요소 · 버튼 동작 · 상태별 처리 |
+| [06_실행검증및연결도](docs/06_실행검증및연결도.md) | 실제 코드가 어떻게 실행되는가? 실행 검증 · 기능별 파이프라인 |
+| [07_공통개발규약](docs/07_공통개발규약.md) | 어떤 규칙으로 개발하는가? |
