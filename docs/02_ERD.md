@@ -1,30 +1,20 @@
-# 06. ERD
+# 02. ERD
 
 | 항목 | 내용 |
 | --- | --- |
-| 버전 | v2.0 |
-| 작성일 | 2026-12-03 |
+| 프로젝트 | Vision AI 김치 이물 검사 웹 시스템 |
+| 버전 | v3.0 |
+| 작성일 | 2026-12-07 (강사님 공통 산출물 기준으로 통합) |
+| 합친 문서 | 06 ERD · 08 DataMart설계서(마트 구조 · 원본과의 관계) |
+
+---
+
+## 1. 엔티티 목록
+
+| 항목 | 내용 |
+| --- | --- |
 | 원본 | [Lucidchart ERD](https://lucid.app/lucidchart/d7021a7f-08ac-4d83-834f-14f465c291a7/edit) |
 | 구현 | `DRF/accounts/models.py` (User), `DRF/inspections/models.py` (검사 5개), `DRF/dashboard/models.py` (원본 · 마트) |
-
----
-
-## 1. 전체 ERD
-
-![ERD v2.0](images/erd.png)
-
-| 구분 | 테이블 |
-| --- | --- |
-| 기준 정보 (먼저 등록, 계속 재사용) | User, Device, AIModel |
-| 검사 흐름 (검사할 때마다 생김) | InspectionJob, InferenceEvent, DetectionResult |
-| 분석 (보관 · 집계) | LakehouseRaw, InspectionMart |
-
-- User 는 Django `AbstractUser` 를 상속합니다. 전체 컬럼은 07 테이블명세서에 있습니다.
-- 그림과 코드가 다른 부분은 아래 **5. 그림과 코드의 차이** 에 정리했습니다. **코드(models.py)가 기준**입니다.
-
----
-
-## 2. 테이블 목록과 저장 단위(Grain)
 
 | 테이블 | Django 앱 | DB 테이블명 | 한 줄의 의미 (Grain) |
 | --- | --- | --- | --- |
@@ -48,7 +38,34 @@
 
 ---
 
-## 3. 관계
+## 2. 개념 ERD
+
+![ERD v2.0](images/erd.png)
+
+| 구분 | 테이블 |
+| --- | --- |
+| 기준 정보 (먼저 등록, 계속 재사용) | User, Device, AIModel |
+| 검사 흐름 (검사할 때마다 생김) | InspectionJob, InferenceEvent, DetectionResult |
+| 분석 (보관 · 집계) | LakehouseRaw, InspectionMart |
+
+- User 는 Django `AbstractUser` 를 상속합니다. 전체 컬럼은 03 테이블명세서 3장에 있습니다.
+- 그림과 코드가 다른 부분은 아래 **5. 그림과 코드의 차이** 에 정리했습니다. **코드(models.py)가 기준**입니다.
+
+### 그림(erd.png)과 코드의 차이
+
+그림을 코드로 옮기면서 아래 5가지를 정했습니다. Lucidchart 그림도 다음 수정 때 맞출 예정입니다.
+
+| # | 그림 | 코드 | 이유 |
+| --- | --- | --- | --- |
+| ① | InspectionJob `data_id` → LakehouseRaw | **삭제** | Job → Raw → Event → Job 순환 참조. 원본은 `job.event.raw` 로 찾을 수 있음 |
+| ② | InspectionMart `date` + `task` (UK) | **`task` 삭제, `date` 만 UK** | 검사 종류가 김치 이물 검사 하나뿐이고, InferenceEvent 에 `task` 컬럼이 없음 |
+| ③ | InferenceEvent `model_id` | **`ai_model_id`** | InspectionJob 과 같은 이름으로 통일 |
+| ④ | User `created_at` | **`date_joined`** | `AbstractUser` 에 이미 가입 시각이 있음 (v1.0 에서 `created_at` 삭제) |
+| ⑤ | InspectionMart 에 PK 없음 | **`id` (자동 PK)** | Django 기본. 중복 방지는 `date` UK 가 담당 |
+
+---
+
+## 3. 논리 ERD
 
 | 부모 (PK) | 자식 (FK) | 관계 | 삭제 규칙 | 이유 |
 | --- | --- | --- | --- | --- |
@@ -65,9 +82,21 @@
 - 1:0..1 관계(결과 · 원본)는 자식 쪽에 **FK + UK** 를 함께 걸어서 만듭니다. Django에서는 `OneToOneField` 입니다.
 - 원본(LakehouseRaw)은 요청 → 결과 → 원본 순서로 찾아갑니다. (`job.event.raw`)
 
+### 설계 포인트 (발표용)
+
+| 질문 | 답 |
+| --- | --- |
+| 왜 검사 요청과 추론 결과를 나눴나요? | 요청 상태(대기 · 성공 · 실패)와 판정 결과(OK · NG · UNKNOWN)는 다른 정보입니다. 실패한 요청은 결과가 없으므로 "요청 5건, 결과 4건" 이 될 수 있습니다. |
+| `FAILED` 와 `NG` 는 뭐가 다른가요? | `FAILED` 는 작업 자체가 실패(AI 서버 연결 실패 등), `NG` 는 검사는 성공했고 이물이 있다는 판정입니다. |
+| 왜 검출 상세를 따로 뒀나요? | 검사 1건에 이물이 여러 개 나올 수 있습니다. 검사 수와 이물 수를 섞어 세지 않기 위해 1:N 으로 분리했습니다. |
+| `id` 가 있는데 `event_id` 는 왜 필요한가요? | `id` 는 우리 DB 안에서만 쓰는 번호입니다. `event_id` 는 AI 서버 · 원본 파일 · 로그처럼 DB 바깥에서도 같은 결과를 가리키는 이름입니다. (자동 생성: `evt_` + UUID) |
+| AI 모델은 왜 삭제가 안 되나요? | 어떤 모델로 판정했는지는 품질 추적에 꼭 필요합니다. 그래서 PROTECT 로 막고, 쓰지 않는 모델은 `is_active=False` 로 바꿉니다. |
+| 마트는 왜 FK 가 없나요? | 마트는 InferenceEvent 를 날짜별로 **집계한 결과**입니다. 특정 결과 1건을 가리키지 않습니다. |
+| 같은 사진을 다시 올리면? | 새 검사입니다. 요청이 1줄 더 생깁니다. 그래서 `file_sha256` 에 UK 를 걸지 않았습니다. |
+
 ---
 
-## 4. 텍스트 ERD (GitHub에서 바로 보이는 버전, 코드 기준)
+## 4. 물리 ERD
 
 ```mermaid
 erDiagram
@@ -158,28 +187,23 @@ erDiagram
 
 ---
 
-## 5. 그림(erd.png)과 코드의 차이
+## 5. Lakehouse 데이터 구조
 
-그림을 코드로 옮기면서 아래 5가지를 정했습니다. Lucidchart 그림도 다음 수정 때 맞출 예정입니다.
+| 층 | 우리 프로젝트 | 내용 |
+| --- | --- | --- |
+| 원본 (Bronze) | `dashboard_lakehouseraw` + `media/uploads/` 이미지 파일 | 들어온 그대로 (이미지 위치 · 해시 · AI 응답 JSON) |
+| 정제 (Silver) | 운영 테이블 (요청 · 결과 · 검출 상세) | 컬럼 · 자료형을 정리해 나눠 저장 |
+| 마트 (Gold) | `dashboard_inspectionmart` | 날짜별 판정 건수 |
 
-| # | 그림 | 코드 | 이유 |
-| --- | --- | --- | --- |
-| ① | InspectionJob `data_id` → LakehouseRaw | **삭제** | Job → Raw → Event → Job 순환 참조. 원본은 `job.event.raw` 로 찾을 수 있음 |
-| ② | InspectionMart `date` + `task` (UK) | **`task` 삭제, `date` 만 UK** | 검사 종류가 김치 이물 검사 하나뿐이고, InferenceEvent 에 `task` 컬럼이 없음 |
-| ③ | InferenceEvent `model_id` | **`ai_model_id`** | InspectionJob 과 같은 이름으로 통일 |
-| ④ | User `created_at` | **`date_joined`** | `AbstractUser` 에 이미 가입 시각이 있음 (v1.0 에서 `created_at` 삭제) |
-| ⑤ | InspectionMart 에 PK 없음 | **`id` (자동 PK)** | Django 기본. 중복 방지는 `date` UK 가 담당 |
+- 교과 실습은 Bronze · Silver · Gold 를 **파일**(jsonl · parquet)로 만들지만, 우리는 원본 · 마트를 **DB 테이블**로 두었습니다. 웹 서비스에서 바로 조회하기 위해서입니다.
 
 ---
 
-## 6. 설계 포인트 (발표용)
+## 6. Data Mart 구조
 
-| 질문 | 답 |
-| --- | --- |
-| 왜 검사 요청과 추론 결과를 나눴나요? | 요청 상태(대기 · 성공 · 실패)와 판정 결과(OK · NG · UNKNOWN)는 다른 정보입니다. 실패한 요청은 결과가 없으므로 "요청 5건, 결과 4건" 이 될 수 있습니다. |
-| `FAILED` 와 `NG` 는 뭐가 다른가요? | `FAILED` 는 작업 자체가 실패(AI 서버 연결 실패 등), `NG` 는 검사는 성공했고 이물이 있다는 판정입니다. |
-| 왜 검출 상세를 따로 뒀나요? | 검사 1건에 이물이 여러 개 나올 수 있습니다. 검사 수와 이물 수를 섞어 세지 않기 위해 1:N 으로 분리했습니다. |
-| `id` 가 있는데 `event_id` 는 왜 필요한가요? | `id` 는 우리 DB 안에서만 쓰는 번호입니다. `event_id` 는 AI 서버 · 원본 파일 · 로그처럼 DB 바깥에서도 같은 결과를 가리키는 이름입니다. (자동 생성: `evt_` + UUID) |
-| AI 모델은 왜 삭제가 안 되나요? | 어떤 모델로 판정했는지는 품질 추적에 꼭 필요합니다. 그래서 PROTECT 로 막고, 쓰지 않는 모델은 `is_active=False` 로 바꿉니다. |
-| 마트는 왜 FK 가 없나요? | 마트는 InferenceEvent 를 날짜별로 **집계한 결과**입니다. 특정 결과 1건을 가리키지 않습니다. |
-| 같은 사진을 다시 올리면? | 새 검사입니다. 요청이 1줄 더 생깁니다. 그래서 `file_sha256` 에 UK 를 걸지 않았습니다. |
+| 구분 | 운영 테이블 (요청 · 결과 · 검출 상세 …) | 검사 마트 |
+| --- | --- | --- |
+| 목적 | 서비스 운영 (저장 · 화면 표시) | 통계 · 분석 |
+| 설계 방식 | 정규화 (중복 없이 나눠서 FK로 연결) | 집계 (날짜별로 미리 세어 둔 숫자) |
+| 조회 | 여러 테이블 JOIN · COUNT | 마트 한 테이블에서 바로 읽음 |
+| 주요 질문 | "이번 검사의 결과는?" | "오늘 몇 건 검사했고 불량은 몇 건?" |
