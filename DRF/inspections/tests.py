@@ -157,7 +157,7 @@ class InferenceApiTests(APITestCase):
     def test_로그인_안_하면_403_이고_아무것도_저장_안_됨(self):
         self.client.force_authenticate(None)
         res = self.post_image()
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 401)
         self.assertEqual(InspectionJob.objects.count(), 0)
 
     @patch("inspections.services.analyze_image", return_value=DEFECT_RESULT)
@@ -283,7 +283,7 @@ class JobListApiTests(APITestCase):
 
     def test_로그인_안_하면_403(self):
         res = self.client.get(self.url)
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 401)
 
     def test_내_기록만_최신순으로_나옴(self):
         old = self.make_job(self.me, days_ago=1)
@@ -395,7 +395,7 @@ class JobDetailApiTests(APITestCase):
         return f"/inspections/api/jobs/{job.pk}/"
 
     def test_로그인_안하면_403(self):
-        self.assertEqual(self.client.get(self.url(self.job)).status_code, 403)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 401)
 
     def test_본인은_결과와_박스를_본다(self):
         self.client.force_login(self.me)          # 로그인한 것으로 처리 (비밀번호 과정 생략)
@@ -452,7 +452,7 @@ class JobHideApiTests(APITestCase):
         self.assertFalse(self.job.is_hidden)             # default=False 확인
 
     def test_로그인_안하면_403(self):
-        self.assertEqual(self.client.delete(self.url(self.job)).status_code, 403)
+        self.assertEqual(self.client.delete(self.url(self.job)).status_code, 401)
 
     def test_본인이_숨기면_204_이고_DB_에는_남는다(self):
         self.client.force_login(self.me)
@@ -514,7 +514,7 @@ class JobImageApiTests(APITestCase):
         return f"/inspections/api/jobs/{job.pk}/image/"
 
     def test_로그인_안하면_403(self):
-        self.assertEqual(self.client.get(self.url(self.job)).status_code, 403)
+        self.assertEqual(self.client.get(self.url(self.job)).status_code, 401)
 
     def test_본인은_이미지_파일을_받는다(self):
         self.client.force_login(self.me)
