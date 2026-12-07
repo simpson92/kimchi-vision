@@ -4,6 +4,8 @@ from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import LoginSerializer, SignupSerializer
 
@@ -101,8 +103,21 @@ def logout_api(request):
     [로그아웃]
     POST /accounts/api/logout/
 
-    - 세션을 지워서 로그아웃
+    요청 예시 (JWT 사용 시):
+    {
+        "refresh": "eyJ..."
+    }
+
+    - refresh 토큰이 오면 블랙리스트에 등록 (다시 못 쓰게)
+    - 세션도 지워서 로그아웃
     """
+    refresh = request.data.get("refresh")
+    if refresh:
+        try:
+            RefreshToken(refresh).blacklist()
+        except TokenError:
+            pass
+
     logout(request)
     return Response({"message": "로그아웃 되었습니다."}, status=status.HTTP_200_OK)
 

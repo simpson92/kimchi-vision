@@ -95,7 +95,7 @@ class SummaryApiTests(APITestCase):
         return job
 
     def test_로그인_안_하거나_일반_사용자면_403(self):
-        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.get(self.url).status_code, 401)
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
@@ -155,7 +155,7 @@ class DailyApiTests(APITestCase):
         self.admin = User.objects.create_user("admin01", password="pw1234", is_staff=True)
 
     def test_로그인_안_하거나_일반_사용자면_403(self):
-        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.get(self.url).status_code, 401)
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
@@ -214,7 +214,7 @@ class ClassesApiTests(APITestCase):
             )
 
     def test_로그인_안_하거나_일반_사용자면_403(self):
-        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.get(self.url).status_code, 401)
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
