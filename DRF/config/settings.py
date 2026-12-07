@@ -40,6 +40,8 @@ INSTALLED_APPS = [
 
     # 라이브러리
     'rest_framework',
+    'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
 
     # 앱
     'accounts',      # 회원가입 / 로그인
@@ -147,17 +149,27 @@ MAILERS = {
 AUTH_USER_MODEL = 'accounts.User'
 
 # DRF 기본 설정
-# - 세션 로그인(Django 기본 로그인) 사용 : 로그인하면 sessionid 쿠키 발급
-# - JWT 는 나중 단계(F-17)에서 검토 — 그때 DEFAULT_AUTHENTICATION_CLASSES 에 추가
+# - 인증 순서: JWT(Authorization: Bearer 헤더) → 세션(Admin · 개발용)
 # - 기본 권한은 AllowAny, 로그인이 필요한 API 는 view 에서 IsAuthenticated 로 따로 막음
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
     ],
 }
+
+# JWT 설정 (14 인증설계서 0-3)
+from datetime import timedelta
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=5),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
 
 # AI 서버(FastAPI) 주소
 AI_SERVER_URL = "http://127.0.0.1:8001"

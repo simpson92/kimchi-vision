@@ -65,7 +65,7 @@ class LoginTests(APITestCase):
 
     def test_로그인_안_하고_로그아웃하면_403(self):
         res = self.client.post("/accounts/api/logout/")
-        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.status_code, 401)
 
     def test_관리자면_me_의_is_staff_가_True(self):
         User.objects.create_user(username="admin01", password="pw1234", is_staff=True)
