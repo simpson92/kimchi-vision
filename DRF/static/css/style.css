@@ -288,3 +288,93 @@ button {
         max-width: 100%;
     }
 }
+
+
+/* ------------------------------
+   (추가) P3 대시보드 /dashboard/
+------------------------------ */
+.topbar a.btn {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+.dashboard h2 {
+    margin: 0 0 16px;
+}
+
+.dashboard h3 {
+    margin: 0 0 12px;
+    font-size: 16px;
+}
+
+/* D1 기간 선택 줄 */
+.period-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.period-bar select,
+.period-bar input {
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    font: inherit;
+    font-size: 14px;
+}
+
+.period-bar .btn {
+    flex: none;
+    min-height: 36px;
+    min-width: 80px;
+}
+
+.period-bar p {
+    margin: 0 0 0 8px;
+    font-size: 14px;
+}
+
+/* D2 숫자 카드 4개 : 가로 한 줄 */
+.card-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin: 16px 0;
+}
+
+.stat-card p {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.stat-card strong {
+    font-size: 28px;
+}
+
+/* D3 · D4 그래프 2칸 */
+.chart-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.chart-row canvas {
+    width: 100%;
+    max-height: 320px;
+}
+
+@media (max-width: 768px) {
+    .card-row {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .chart-row {
+        grid-template-columns: 1fr;
+    }
+}
