@@ -1,0 +1,17 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-03,심준형,Done,업로드 사용자 저장 (9-3),업로드 시 로그인 사용자 저장 · inspection.js 를 api(axios) 로 전환 · 강의 1 ~ 9번 범위 완료(페이지네이션 · pre-commit 보류),완료,12db77d
+2026-12-03,김하민,Refactor,FastAPI AI 서버 분리,최상위 AI/ 폴더 신설 · app/main.py(/health · /predict) · model.py(YOLO 모델 1회 로드 · 추론) · config.py(모델 경로 · imgsz · conf) · uv 가상환경(pyproject · uv.lock),완료,PR #1 · 5dbb7ba
+2026-12-03,김하민,Refactor,DRF 앱 재구성,kimchi 앱 삭제 → accounts · inspections · dashboard · ai_gateway 로 역할 분리 · inspections 모델 · 뷰 · URL · dashboard 모델 · services 신설 · settings · config/urls 정리,완료,PR #1 · 5dbb7ba
+2026-12-03,김하민,Refactor,ai_gateway FastAPI 호출,ai_gateway/services.py 를 FastAPI /predict 호출 통로로 변경 · 기존 ai_gateway/urls.py 제거,완료,PR #1 · 5dbb7ba
+2026-12-03,김하민,Refactor,화면 파일 정리,templates/inspections/main.html · static/js/inference.js 신설 · api.js · auth.js · style.css 정리 · 예전 navbar · footer · base.css 제거,완료,PR #1 · 5dbb7ba
+2026-12-03,김하민,Docs,설계 문서 01 ~ 11 작성,기능요구사항 · 화면설계서 · 데이터기준정의서 · 데이터정의서 · KPI정의서 · ERD · 테이블명세서 · DataMart설계서 · 데이터매핑정의서 · 데이터검증시나리오 · 설계변경이력,완료,PR #1 · 5dbb7ba
+2026-12-03,김하민,Docs,ERD · 화면설계 이미지,docs/images/erd_v1.0.png · screen_desktop1_figma.png 추가 · ERD 사진 수정 → 되돌리기 → 재수정,완료,PR #1 · 493b74e · 583837a
+2026-12-03,김하민,Docs,이전 교과 결과 정리,kimchi/README(한 · 영) · assets 흐름도 · reports(아키텍처 · AI 버튼 처리 흐름 · 최종 기술보고서) 정리,완료,PR #1 · 5dbb7ba
+2026-12-03,심준형,Done,구조 변경 PR 리뷰 · 머지,전체 구조 변경(#1) 리뷰 후 머지,완료,PR #1
+2026-12-03,김하민,Done,Device · AIModel 모델 수정,새 ERD 기준으로 Device · AIModel 필드 · 관리자 화면 수정,완료,PR #2 · a376c28
+2026-12-03,김하민,Done,ERD v2 PR 머지,Device · AIModel 수정(#2) 머지,완료,PR #2
+2026-12-03,김하민,Done,검사 모델 ERD v2.0 재구성,inspections 모델을 InspectionJob · InferenceEvent · DetectionResult 구조로 재작성 · 마이그레이션 · 관리자 화면,완료,PR #3 · 937d8a3
+2026-12-03,김하민,Done,일별 마트,dashboard LakehouseRaw · InspectionMart(일별 집계) 모델 · build_daily_mart 집계 함수,완료,PR #3 · 937d8a3
+2026-12-03,김하민,Docs,ERD · 테이블명세서 v2.0 갱신,06 ERD · 07 테이블명세서 · 11 설계변경이력을 새 모델 기준으로 수정,완료,PR #3 · 937d8a3
+2026-12-03,심준형,Done,ERD v2 모델 PR 리뷰 · 머지,모델 재구성 · 일별 마트(#3) 리뷰 후 머지,완료,PR #3
+2026-12-03,심준형,Todo,다음 할 일,추론 결과 DB 저장 연결 · 테스트 작성 · SQLite → PostgreSQL 은 나중,예정,
