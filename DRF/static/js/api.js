@@ -14,6 +14,29 @@ function getCookie(name) {
     return null;
 }
 
+const ACCESS_KEY = "access";
+const REFRESH_KEY = "refresh";
+
+function getAccessToken() {
+    return localStorage.getItem(ACCESS_KEY);
+}
+
+function getRefreshToken() {
+    return localStorage.getItem(REFRESH_KEY);
+}
+
+function saveTokens(access, refresh) {
+    localStorage.setItem(ACCESS_KEY, access);
+    if (refresh) {
+        localStorage.setItem(REFRESH_KEY, refresh);
+    }
+}
+
+function clearTokens() {
+    localStorage.removeItem(ACCESS_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+}
+
 // ------------------------------
 // 공통 axios 인스턴스
 // ------------------------------
@@ -36,8 +59,57 @@ api.interceptors.request.use(function (config) {
         }
     }
 
+    const access = getAccessToken();
+    if (access) {
+        config.headers["Authorization"] = "Bearer " + access;
+    }
+
     return config;
 });
+
+
+let refreshPromise = null;
+
+function refreshAccessToken() {
+    if (!refreshPromise) {
+        refreshPromise = axios
+            .post("/accounts/api/token/refresh/", { refresh: getRefreshToken() })
+            .then(function (response) {
+                saveTokens(response.data.access, response.data.refresh);
+                return response.data.access;
+            })
+            .finally(function () {
+                refreshPromise = null;
+            });
+    }
+    return refreshPromise;
+}
+
+api.interceptors.response.use(
+    function (response) {
+        return response;
+    },
+    async function (error) {
+        const original = error.config;
+        const isTokenUrl = original?.url?.includes("/accounts/api/token/");
+
+        if (error.response?.status !== 401 || !original || original._retry || isTokenUrl || !getRefreshToken()) {
+            return Promise.reject(error);
+        }
+
+        original._retry = true;
+
+        try {
+            const access = await refreshAccessToken();
+            original.headers["Authorization"] = "Bearer " + access;
+            return api(original);
+        } catch (refreshError) {
+            clearTokens();
+            document.dispatchEvent(new CustomEvent("auth:expired"));
+            return Promise.reject(error);
+        }
+    }
+);
 
 // ------------------------------
 // 에러 응답에서 사람이 읽을 메시지 꺼내기
@@ -74,3 +146,7 @@ function notifyAuthChanged(isAuthenticated, username = "") {
 window.api = api;
 window.getErrorMessage = getErrorMessage;
 window.notifyAuthChanged = notifyAuthChanged;
+
+window.saveTokens = saveTokens;
+window.clearTokens = clearTokens;
+window.getRefreshToken = getRefreshToken;
