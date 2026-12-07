@@ -73,16 +73,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // ------------------------------
     // ④ 로그인
-    // POST /accounts/api/login/
+    // POST /accounts/api/token/
     // ------------------------------
     async function doLogin() {
         const payload = getIdPw();
         if (!payload) return;
 
         try {
-            const response = await api.post("/accounts/api/login/", payload);
+            const response = await api.post("/accounts/api/token/", payload);
+            saveTokens(response.data.access, response.data.refresh);
             passwordInput.value = "";
-            renderAuth(true, response.data.username);
+            await checkLogin();
         } catch (error) {
             console.error("로그인 실패:", error.response?.data || error);
             alert("로그인 실패: " + getErrorMessage(error));
@@ -104,11 +105,17 @@ document.addEventListener("DOMContentLoaded", function () {
     // ------------------------------
     logoutBtn.addEventListener("click", async function () {
         try {
-            await api.post("/accounts/api/logout/");
+            await api.post("/accounts/api/logout/", { refresh: getRefreshToken() });
         } catch (error) {
             console.error("로그아웃 실패:", error.response?.data || error);
         }
+        clearTokens();
         renderAuth(false);
+    });
+
+    document.addEventListener("auth:expired", function () {
+        renderAuth(false);
+        alert("로그인이 만료되었습니다. 다시 로그인해주세요.");
     });
 
     checkLogin();

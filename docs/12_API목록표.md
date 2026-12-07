@@ -2,8 +2,8 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 버전 | v1.2 |
-| 작성일 | 2026-12-04 |
+| 버전 | v1.3 |
+| 작성일 | 2026-12-04 (수정 2026-12-07) |
 | 단계 | 교과 API 설계 05 — API 목록 및 엔드포인트 정의 |
 | 기준 화면 | 02 화면설계서 v2.2 (`/`, `/history/`, `/dashboard/`) |
 | 구현 | `DRF/accounts`, `DRF/inspections`, `DRF/dashboard` 의 `urls.py` · `views.py` |
@@ -16,9 +16,11 @@
 | ID | 기능 | Method | URL | 권한 | 화면 | 상태 |
 | --- | --- | --- | --- | --- | --- | --- |
 | A1 | 회원가입 | POST | `/accounts/api/signup/` | 누구나 | 공통 상단 | ✅ 있음 |
-| A2 | 로그인 | POST | `/accounts/api/login/` | 누구나 | 공통 상단 | ✅ 있음 |
-| A3 | 로그아웃 | POST | `/accounts/api/logout/` | 로그인 | 공통 상단 | ✅ 있음 |
+| A2 | 로그인 (세션) | POST | `/accounts/api/login/` | 누구나 | Admin · 개발용 | ✅ 있음 |
+| A3 | 로그아웃 | POST | `/accounts/api/logout/` | 로그인 | 공통 상단 | ✅ 있음 (Refresh 블랙리스트) |
 | A4 | 로그인 상태 확인 | GET | `/accounts/api/me/` | 누구나 | 공통 상단 | ✅ 있음 (`is_staff` 포함) |
+| A5 | 토큰 발급 (JWT 로그인) | POST | `/accounts/api/token/` | 누구나 | 공통 상단 | ✅ 있음 |
+| A6 | 토큰 갱신 | POST | `/accounts/api/token/refresh/` | 누구나 (Refresh 필요) | 공통 (`api.js` 자동) | ✅ 있음 |
 | I1 | 검사 실행 (추론 + 저장) | POST | `/inspections/api/inference/` | 로그인 | `/` | ✅ 있음 |
 | I2 | 검사 이력 목록 | GET | `/inspections/api/jobs/` | 로그인 (본인 것만) · `scope` · `user` 는 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
 | I3 | 검사 상세 (+ 검출 박스) | GET | `/inspections/api/jobs/{job_id}/` | 본인 · 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
@@ -42,7 +44,9 @@
 
 | API | 위치 |
 | --- | --- |
-| A4 | `accounts/views.py` 의 `me_api` |
+| A3 · A4 | `accounts/views.py` 의 `logout_api` (Refresh 블랙리스트) · `me_api` |
+| A5 · A6 | `accounts/urls.py` (SimpleJWT `TokenObtainPairView` · `TokenRefreshView`), 설정은 `config/settings.py` 의 `SIMPLE_JWT` |
+| 토큰 저장 · 자동 갱신 | `static/js/api.js` · `auth.js` |
 | I2 ~ I5 | `inspections/views.py` · `serializers.py` · `urls.py` (권한 공통 함수 `get_visible_job`) |
 | I5 숨김 칸 | `inspections/models.py` 의 `InspectionJob.is_hidden` (Migration `0002`) |
 | S1 ~ S3 | `dashboard/views.py` · `services.py` · `urls.py` (+ `config/urls.py` 에 `dashboard/` 연결) |
