@@ -1,0 +1,183 @@
+# 2. 업무 API 상세 명세
+
+> 04 API명세서 · 2 / 5 · [목차로](README.md)
+
+## 공통 규칙
+
+| 항목 | 규칙 |
+| --- | --- |
+| 주소 규칙 | `/{그 기능을 맡은 앱}/api/{자원}/` — 지금 쓰는 규칙 그대로 (`/accounts/api/login/`, `/inspections/api/inference/`). `/api/v1/` 로 옮기지 않음 |
+| 인증 | 화면은 JWT: 헤더 `Authorization: Bearer <access>` (Access 30분 · Refresh 1일). 세션(`sessionid` 쿠키)은 Admin · 개발용으로 함께 유지. 인증 순서 JWT → 세션. 자세한 내용은 04 API명세서 4장 |
+| CSRF | 세션으로 인증한 POST · DELETE 는 `X-CSRFToken` 헤더 필수 (메인 화면이 `csrftoken` 쿠키를 심어 줌, `static/js/api.js` 가 자동으로 붙임). JWT 로 인증한 요청은 CSRF 검사 없음 |
+| 요청 · 응답 형식 | JSON. 검사 실행만 `multipart/form-data` (이미지 파일) |
+| 시간 | 응답은 한국시간 ISO 8601 (`2026-12-04T11:02:31+09:00`). DB 저장은 UTC |
+| 날짜 필터 | `YYYY-MM-DD`, **한국 날짜 기준**, 시작 · 끝 날짜 모두 포함. 안 주면 **최근 7일** (오늘 포함) |
+| 페이지 | 목록은 **20개씩**. 응답 `{count, next, previous, results}` (DRF PageNumberPagination), `?page=2` |
+| 비율 | 소수 둘째 자리. **분모가 0이면 `null`** (화면에는 "N/A") |
+| 에러 응답 | `{"detail": "사람이 읽을 수 있는 이유"}` (입력값 오류는 `{"필드명": ["이유"]}`) |
+
+권한 표기
+
+| 표기 | 뜻 | 아니면 |
+| --- | --- | --- |
+| 누구나 | 로그인 안 해도 됨 | - |
+| 로그인 | 로그인한 사용자 | 401 |
+| 본인 | 그 기록을 만든 사용자 | 404 (남의 기록이 있는지조차 알려주지 않음). 단, **I5 숨김은 관리자가 남의 기록에 하면 403** (관리자는 볼 수는 있지만 숨김은 본인만) |
+| 관리자 | `is_staff = True` | 403 (로그인 안 했으면 401) |
+
+- 401 = 로그인 필요 (토큰 없음 · 만료 · 잘못됨), 403 = 로그인했지만 권한 없음
+
+## I1. 검사 실행 — 지금과 같음
+
+`POST /inspections/api/inference/` · `multipart/form-data` · `image` (이미지, 10MB 이하)
+
+```json
+// 200
+{
+  "file_name": "김치 사진 1.jpg", "width": 1920, "height": 1080,
+  "is_defect": true,
+  "detections": [{"class_id": 3, "label": "insect", "confidence": 0.91, "bbox": [120.0, 80.0, 180.0, 140.0]}],
+  "confidence": 0.91,
+  "model_name": "kimchi-yolo11-exp001",
+  "model": {"name": "kimchi-yolo11", "version": "exp001", "weights_path": "...", "imgsz": 1280, "conf_threshold": 0.25},
+  "inference_ms": 85.3,
+  "job_id": 12, "event_id": "evt_3f2a…", "decision": "NG"
+}
+```
+
+| 상태 코드 | 경우 | 응답 |
+| --- | --- | --- |
+| 400 | 이미지가 아님 · 10MB 초과 (아무것도 저장 안 함) | `{"image": ["..."]}` |
+| 401 | 로그인 안 함 | `{"detail": "..."}` |
+| 500 | 결과 저장 실패 (요청은 FAILED 로 남음) | `{"detail": "검사 결과를 저장하지 못했습니다.", "job_id": 12}` |
+| 503 | AI 서버 연결 실패 · 오류 (요청은 FAILED 로 남음) | `{"detail": "AI 서버에 연결할 수 없습니다. ...", "job_id": 12}` |
+
+## I2. 검사 이력 목록
+
+`GET /inspections/api/jobs/`
+
+| 쿼리 | 값 | 기본 | 권한 | 설명 |
+| --- | --- | --- | --- | --- |
+| `date_from` · `date_to` | `YYYY-MM-DD` | 최근 7일 | 로그인 | **요청 시각**(`requested_at`)의 한국 날짜 |
+| `status` | `PENDING` · `SUCCESS` · `FAILED` | 전체 | 로그인 | 작업 상태 |
+| `decision` | `OK` · `NG` · `UNKNOWN` | 전체 | 로그인 | 판정 (주면 실패 · 진행 중 기록은 빠짐) |
+| `page` | 1, 2, … | 1 | 로그인 | 20개씩 |
+| `scope` | `all` | (없음 = 내 것) | **관리자** | 모든 사용자 기록 |
+| `user` | 회원 ID (username) | (없음) | **관리자** | 특정 회원 기록 (`scope` 없이도 됨) |
+
+```json
+// 200 — 최신순
+{
+  "count": 42,
+  "next": "http://127.0.0.1:8000/inspections/api/jobs/?page=2",
+  "previous": null,
+  "results": [
+    {
+      "job_id": 12,
+      "username": "kimchi01",
+      "requested_at": "2026-12-04T11:02:31+09:00",
+      "status": "SUCCESS",
+      "file_name": "김치 사진 1.jpg",
+      "decision": "NG",
+      "detection_count": 2,
+      "confidence": 0.91,
+      "duration_ms": 845
+    },
+    {
+      "job_id": 10,
+      "username": "kimchi01",
+      "requested_at": "2026-12-04T10:55:02+09:00",
+      "status": "FAILED",
+      "file_name": null,
+      "decision": null,
+      "detection_count": null,
+      "confidence": null,
+      "duration_ms": 30012
+    }
+  ]
+}
+```
+- 실패 · 진행 중 기록은 결과가 없어서 `file_name` · `decision` · `detection_count` · `confidence` 가 `null` 입니다.
+- 숨긴 기록(I5)은 **내 목록에서 빠집니다.** 관리자가 `scope=all` · `user` 로 볼 때는 숨긴 기록도 나옵니다.
+
+| 상태 코드 | 경우 |
+| --- | --- |
+| 400 | 날짜 형식 오류, `date_from` > `date_to`, 기간 366일 초과, 허용 안 되는 `status` · `decision` · `scope` 값 |
+| 401 | 로그인 안 함 |
+| 403 | **일반 사용자가 `scope` 나 `user` 를 보냄** (조용히 무시하지 않음) |
+
+## I3. 검사 상세
+
+`GET /inspections/api/jobs/{job_id}/`
+
+```json
+// 200 (성공한 검사)
+{
+  "job_id": 12,
+  "username": "kimchi01",
+  "requested_at": "2026-12-04T11:02:31+09:00",
+  "status": "SUCCESS",
+  "duration_ms": 845,
+  "error_msg": null,
+  "image_url": "/inspections/api/jobs/12/image/",
+  "result": {
+    "event_id": "evt_3f2a…",
+    "decision": "NG",
+    "file_name": "김치 사진 1.jpg",
+    "detection_count": 2,
+    "confidence": 0.91,
+    "rule_version": "v1",
+    "recorded_at": "2026-12-04T11:02:32+09:00",
+    "ai_model": {"name": "kimchi-yolo11", "version": "exp001"},
+    "device": "web-upload",
+    "detections": [
+      {"class_id": 3, "class_name": "insect", "confidence": 0.91, "bbox": [120.0, 80.0, 180.0, 140.0]},
+      {"class_id": 0, "class_name": "leaf_paper", "confidence": 0.55, "bbox": [300.0, 210.0, 340.0, 260.0]}
+    ]
+  }
+}
+// 실패한 검사 : "status": "FAILED", "error_msg": "AI 서버 오류: ...", "result": null
+```
+- 박스 좌표는 원본 이미지 기준 픽셀입니다. 화면은 `<img>` 의 실제 표시 크기와 원본 크기의 비율로 바꿔서 그립니다. (원본 크기는 이미지를 불러온 뒤 `naturalWidth` · `naturalHeight`)
+
+| 상태 코드 | 경우 |
+| --- | --- |
+| 401 | 로그인 안 함 |
+| 404 | 없는 번호, **또는 남의 기록 · 숨긴 기록 (관리자 제외)** |
+
+## I4. 검사 이미지
+
+`GET /inspections/api/jobs/{job_id}/image/` → 200, 이미지 파일 그대로 (`Content-Type: image/jpeg` 등)
+
+| 상태 코드 | 경우 |
+| --- | --- |
+| 401 | 로그인 안 함 |
+| 404 | 없는 번호, 남의 기록 (관리자 제외), 이미지 파일이 없음 |
+
+## I5. 검사 기록 숨김
+
+`DELETE /inspections/api/jobs/{job_id}/` → **204 (본문 없음)**
+
+화면의 [삭제] 버튼이 부르는 API 입니다. 기록을 **실제로 지우지 않고 숨김 표시(`is_hidden = True`)만** 합니다.
+
+| 숨긴 뒤 | 본인 | 관리자 |
+| --- | --- | --- |
+| I2 이력 목록 | 안 보임 | `scope=all` · `user` 로 보임 |
+| I3 상세 · I4 이미지 | 404 | 200 |
+| S1 ~ S3 통계 · 마트 | 포함 (숫자 그대로) | 포함 |
+| DB 기록 · 이미지 파일 | 그대로 남음 | 그대로 남음 |
+
+- 숨김을 고른 이유: 검사 기록은 품질 추적 자료라서 지우면 "그날 왜 NG 가 많았는지"를 되짚을 수 없고, 대시보드 숫자도 과거와 달라짐
+- 그래서 파일 삭제 · 마트 재계산이 **필요 없음** (v1.0 의 "실제 삭제" 정책에서 변경)
+- 되살리기(복구)는 아직 없음 — 필요하면 관리자 화면(`/admin/`)에서 `is_hidden` 체크 해제
+
+| 상태 코드 | 경우 |
+| --- | --- |
+| 401 | 로그인 안 함 |
+| 403 | **관리자가 남의 기록을 숨기려 함** (관리자는 볼 수는 있지만 숨김은 본인만) |
+| 404 | 없는 번호, 일반 사용자가 남의 기록을 숨기려 함, **이미 숨긴 기록** |
+| 409 | 진행 중(`PENDING`)인 검사 — `{"detail": "진행 중인 검사는 삭제할 수 없습니다."}` |
+
+---
+
+[← 1. API 목록](01_API목록.md) · [목차](README.md) · [3. 관리자 통계 API →](03_관리자통계API.md)
