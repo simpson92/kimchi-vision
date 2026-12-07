@@ -4,10 +4,35 @@
 {% block title %}엄마 페이지{% endblock %}
 
 {% block content %}
+
+<!-- ==================== 상단 바 : 로그인 / 로그인 후 ==================== -->
+<!-- (변경) 로그인 영역을 오른쪽 위 한 줄로 옮김. ID · class · style 은 원본 그대로 -->
+<header class="topbar">
+
+    <!-- ③ ④ 로그인 전 : ID / PW 입력 -->
+    <div id="loginBox" class="auth-box">
+        <input type="text" id="username" placeholder="ID" autocomplete="username">
+        <input type="password" id="password" placeholder="PW" autocomplete="current-password">
+
+        <div class="button-row">
+            <!-- ③ 회원가입 -->
+            <button type="button" id="signupBtn" class="btn btn-small">회원가입</button>
+            <!-- ④ 로그인 -->
+            <button type="button" id="loginBtn" class="btn btn-small btn-primary">로그인</button>
+        </div>
+    </div>
+
+    <!-- 로그인 후 : 사용자 정보 + 로그아웃 -->
+    <div id="userBox" class="auth-box" style="display: none;">
+        <p><strong id="userName"></strong> 님 로그인 중</p>
+        <button type="button" id="logoutBtn" class="btn btn-small">로그아웃</button>
+    </div>
+</header>
+
 <section class="desktop">
 
     <!-- ==================== 왼쪽 : 이미지 + 버튼 ==================== -->
-    <div class="left-area">
+    <div class="left-area card">
 
         <!-- ① 컨베이어 벨트 사진이 들어오는 자리 -->
         <div class="image-box" id="imageBox">
@@ -16,7 +41,8 @@
         </div>
         <p id="fileName" class="file-name muted"></p>
 
-        <div class="button-row">
+        <!-- (변경) 버튼 줄을 이미지 바로 아래 오른쪽 정렬로 -->
+        <div class="button-row toolbar">
             <!-- ⑤ 파일 불러오기 (실제 파일 선택창은 숨겨두고 버튼으로 엶) -->
             <input type="file" id="imageInput" accept="image/*" hidden>
             <button type="button" id="fileBtn" class="btn">파일 불러오기</button>
@@ -27,30 +53,11 @@
         <p id="inferHint" class="hint">로그인 후 AI 추론을 사용할 수 있습니다.</p>
     </div>
 
-    <!-- ==================== 오른쪽 : 로그인 + 결과 ==================== -->
+    <!-- ==================== 오른쪽 : 검사 결과 ==================== -->
     <div class="right-area">
 
-        <!-- ③ ④ 로그인 전 : ID / PW 입력 -->
-        <div id="loginBox" class="auth-box">
-            <input type="text" id="username" placeholder="ID" autocomplete="username">
-            <input type="password" id="password" placeholder="PW" autocomplete="current-password">
-
-            <div class="button-row">
-                <!-- ③ 회원가입 -->
-                <button type="button" id="signupBtn" class="btn btn-small">회원가입</button>
-                <!-- ④ 로그인 -->
-                <button type="button" id="loginBtn" class="btn btn-small btn-primary">로그인</button>
-            </div>
-        </div>
-
-        <!-- 로그인 후 : 사용자 정보 + 로그아웃 -->
-        <div id="userBox" class="auth-box" style="display: none;">
-            <p><strong id="userName"></strong> 님 로그인 중</p>
-            <button type="button" id="logoutBtn" class="btn btn-small">로그아웃</button>
-        </div>
-
         <!-- 추론 결과 (피그마에는 없지만 결과를 보여줄 자리) -->
-        <div class="result-box">
+        <div class="result-box card">
             <h2>검사 결과</h2>
             <div id="resultBox">
                 <p class="muted">이미지를 불러온 뒤 AI 추론 버튼을 눌러주세요.</p>

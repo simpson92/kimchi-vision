@@ -52,12 +52,65 @@ button {
 ------------------------------ */
 .desktop {
     display: grid;
-    grid-template-columns: 320px 1fr;
-    gap: 40px;
-    padding: 32px;
+    grid-template-columns: 1fr 380px;   /* (변경) 왼쪽 이미지를 넓게, 오른쪽 결과는 고정 폭 */
+    gap: 24px;
+    align-items: stretch;
+}
+
+/* (추가) 흰 카드 공통 모양 : 왼쪽 이미지 영역 · 오른쪽 결과 영역 */
+.card {
+    padding: 24px;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
+}
+
+/* ------------------------------
+   (추가) 상단 바 : ③ ④ 로그인 / 로그인 후
+------------------------------ */
+.topbar {
+    display: flex;
+    justify-content: flex-end;          /* 오른쪽 끝에 붙임 */
+    align-items: center;
+    min-height: 56px;
+    margin-bottom: 20px;
+    padding: 10px 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+/* JS 가 loginBox · userBox 의 display 를 바꿔도 안의 요소가 한 줄로 서도록,
+   상자 자체가 아니라 "안의 요소"를 가로 배치합니다 */
+.topbar .auth-box {
+    max-width: none;
+}
+
+.topbar .auth-box input {
+    display: inline-block;
+    width: 140px;
+    margin: 0 6px 0 0;
+    vertical-align: middle;
+    border-radius: 6px;
+}
+
+.topbar .auth-box .button-row {
+    display: inline-flex;
+    margin-top: 0;
+    vertical-align: middle;
+}
+
+.topbar .auth-box p {
+    display: inline-block;
+    margin: 0 10px 0 0;
+    vertical-align: middle;
+}
+
+.topbar .btn {
+    flex: none;
+    width: auto;
+    padding: 6px 16px;
+    white-space: nowrap;                /* "회원가입" 이 두 줄로 꺾이지 않게 */
 }
 
 /* ------------------------------
@@ -68,7 +121,8 @@ button {
     align-items: center;
     justify-content: center;
     width: 100%;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 16 / 10;              /* (변경) 3/4 세로 → 가로로 넓게 */
+    border-radius: 8px;
     background: var(--figma-gray);
     overflow: hidden;
 }
@@ -99,6 +153,19 @@ button {
     display: flex;
     gap: 10px;
     margin-top: 12px;
+}
+
+/* (추가) 이미지 아래 버튼 줄 : 오른쪽 정렬, 버튼이 늘어나지 않게 */
+.toolbar {
+    justify-content: flex-end;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.toolbar .btn {
+    flex: none;
+    min-width: 140px;
 }
 
 .btn {
@@ -166,11 +233,7 @@ button {
    오른쪽 : 검사 결과
 ------------------------------ */
 .result-box {
-    margin-top: 32px;
-    padding: 20px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    background: #fafbfd;
+    height: 100%;                       /* (변경) 왼쪽 카드와 높이 맞춤. 테두리 · 여백은 .card 가 담당 */
 }
 
 .result-box h2 {
@@ -211,7 +274,14 @@ button {
 @media (max-width: 768px) {
     .desktop {
         grid-template-columns: 1fr;
-        padding: 20px;
+    }
+
+    .topbar {
+        justify-content: center;
+    }
+
+    .topbar .auth-box input {
+        width: 100px;
     }
 
     .auth-box {
