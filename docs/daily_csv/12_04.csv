@@ -10,7 +10,7 @@
 2026-12-04,김하민,Done,I5 기록 숨김 API,DELETE /inspections/api/jobs/{job_id}/ → is_hidden = True(실제 삭제 안 함) · 204 · 남의 기록 404(일반) / 403(관리자) · 이미 숨김 404 · 진행 중 409 · I2 내 목록 · I3 상세에서 제외 · 관리자 · 통계 · 마트에는 유지 · 테스트 6개,완료,PR #14
 2026-12-04,김하민,Done,I4 검사 이미지 API,GET /inspections/api/jobs/{job_id}/image/ · get_visible_job 재사용(로그인 · 권한 · 숨김) · FileResponse 로 이미지 파일 응답 · 파일 없으면 404 · 공개 /media/ 주소 제거(NDA) · 테스트 5개 · 전체 59개,완료,PR #15
 2026-12-04,김하민,Fix,I5 DELETE 405 발견,PR #15 머지 후 테스트로 발견 · 데코레이터 순서 에러를 고치다 job_detail_api 가 @api_view(['GET']) 로 남아 DELETE 405 · I5 테스트 4개 실패 · 원인 공유 → 팀원이 PR #16 으로 수정 · 리뷰 후 머지 · 중복 권한 검사 줄 제거는 문서 PR 에 포함,완료,PR #15 후속 · PR #16
-2026-12-04,김하민,Docs,API 문서 숨김 반영,13 API명세서 v1.1(I5 실제 삭제 → 숨김 · I2 · I3 · I4 숨긴 기록 규칙 · 권한 표 I5 관리자 403) · 12 API목록표 v1.2(A4 · I2 ~ I5 · S1 ~ S3 ✅ · 구현 위치 표) · 11 설계변경이력 v2.4(삭제 → 숨김 · I4 · 공개 /media/ 제거 · object_uri · 세션 유지 · 다음 후보 숨김 복구) · 수정 완료 · PR 올리기 전,예정,docs/11 · docs/12 · docs/13
+2026-12-04,김하민,Docs,API 문서 숨김 반영,13 API명세서 v1.1(I5 실제 삭제 → 숨김 · I2 · I3 · I4 숨긴 기록 규칙 · 권한 표 I5 관리자 403) · 12 API목록표 v1.2(A4 · I2 ~ I5 · S1 ~ S3 ✅ · 구현 위치 표) · 11 설계변경이력 v2.4(삭제 → 숨김 · I4 · 공개 /media/ 제거 · object_uri · 세션 유지 · 다음 후보 숨김 복구) · PR #17 로 머지,완료,PR #17 · docs/11 · docs/12 · docs/13
 2026-12-04,김하민,Todo,P2 · P3 화면,/history/ 내 검사 이력 화면 · /dashboard/ 관리자 대시보드 화면(Chart.js) 구현,예정,docs/02
 2026-12-04,김하민,Todo,로컬 브랜치 정리,backup/i3-before-merge · docs/screen-api-1204 삭제,예정,
 2026-12-04,심준형,Docs,API 문서 분리,12 API목록표 v1.1(API 목록 · 구현 메모만 남김) · 13 API명세서 신규(공통 규칙 · 요청 · 응답 · 상태 코드 이동 · 내용 변경 없음) · 11 설계변경이력 v2.3 추가,완료,PR #6 · docs/11 · docs/12 · docs/13
