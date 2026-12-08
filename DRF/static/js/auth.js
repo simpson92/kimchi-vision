@@ -104,12 +104,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // POST /accounts/api/logout/
     // ------------------------------
     logoutBtn.addEventListener("click", async function () {
-        try {
-            await api.post("/accounts/api/logout/", { refresh: getRefreshToken() });
-        } catch (error) {
-            console.error("로그아웃 실패:", error.response?.data || error);
-        }
-        clearTokens();
+        await logout();
         renderAuth(false);
     });
 
