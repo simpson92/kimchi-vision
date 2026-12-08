@@ -142,6 +142,20 @@ function notifyAuthChanged(isAuthenticated, username = "") {
     );
 }
 
+// ------------------------------
+// 로그아웃 (A3) : 서버에 알리고 → 브라우저 토큰 지우기
+// 서버 호출이 실패해도 토큰은 지움 (화면에서는 로그아웃 된 상태로)
+// auth.js (메인) · dashboard.js (대시보드) 가 같이 씀
+// ------------------------------
+async function logout() {
+    try {
+        await api.post("/accounts/api/logout/", { refresh: getRefreshToken() });
+    } catch (error) {
+        console.error("로그아웃 실패:", error.response?.data || error);
+    }
+    clearTokens();
+}
+
 // 전역으로 사용 가능하게 등록
 window.api = api;
 window.getErrorMessage = getErrorMessage;
@@ -150,3 +164,4 @@ window.notifyAuthChanged = notifyAuthChanged;
 window.saveTokens = saveTokens;
 window.clearTokens = clearTokens;
 window.getRefreshToken = getRefreshToken;
+window.logout = logout;
