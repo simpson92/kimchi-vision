@@ -19,10 +19,8 @@ def build_daily_mart(target_date: date) -> InspectionMart:
       → 하루에 몇 번을 다시 실행해도 결과가 같습니다.
     """
 
-    # 1️⃣ 한국 시간 기준 하루의 시작과 끝 (시작 ≤ recorded_at < 끝)
-    tz = timezone.get_current_timezone()
-    start = datetime.combine(target_date, time.min, tzinfo=tz)
-    end = start + timedelta(days=1)
+    # 1️⃣ 한국 시간 기준 하루의 시작과 끝 (시작 ≤ recorded_at < 끝) — 기간 계산은 kst_range 하나로
+    start, end = kst_range(target_date, target_date)
 
     # 2️⃣ 그날의 추론 결과를 판정별로 한 번에 세기 (SQL 의 COUNT ... FILTER / CASE WHEN)
     counts = InferenceEvent.objects.filter(

@@ -71,32 +71,70 @@ document.addEventListener("DOMContentLoaded", function () {
         fileName.textContent = file.name;
 
         // 새 이미지를 불러오면 이전 결과는 지움
-        resultBox.innerHTML = `<p class="muted">AI 추론 버튼을 눌러주세요.</p>`;
+        showMessage("AI 추론 버튼을 눌러주세요.");
         updateInferButton();
     });
 
     // ------------------------------
     // 결과 표시
+    // 서버 값은 모두 textContent 로 넣습니다 (innerHTML 사용 X)
+    // → 파일 이름에 HTML 태그가 들어 있어도 글자 그대로 보임
     // ------------------------------
+
+    // <p> 한 줄 만들기 (className 이 있으면 붙임)
+    function makeLine(text, className = "") {
+        const p = document.createElement("p");
+        p.textContent = text;
+        if (className) p.className = className;
+        return p;
+    }
+
+    // <p><strong>라벨</strong> 값</p>
+    function makeLabelLine(label, value) {
+        const p = document.createElement("p");
+        const strong = document.createElement("strong");
+        strong.textContent = label;
+        p.append(strong, " " + value);
+        return p;
+    }
+
+    // 결과 칸에 안내 문구 한 줄만 보이기
+    function showMessage(text, className = "muted") {
+        resultBox.replaceChildren(makeLine(text, className));
+    }
+
     function renderResult(data) {
         const detections = data.detections || [];
 
-        const badge = data.is_defect
-            ? `<span class="badge badge-ng">이물 검출</span>`
-            : `<span class="badge badge-ok">정상</span>`;
+        const badge = document.createElement("span");
+        badge.className = data.is_defect ? "badge badge-ng" : "badge badge-ok";
+        badge.textContent = data.is_defect ? "이물 검출" : "정상";
+        const badgeLine = document.createElement("p");
+        badgeLine.append(badge);
 
-        const detectionItems = detections
-            .map((d) => `<li>${d.label || "-"} (${toPercent(d.confidence)})</li>`)
-            .join("");
+        const lines = [
+            badgeLine,
+            makeLabelLine("신뢰도:", toPercent(data.confidence)),
+            makeLabelLine("검출 수:", `${detections.length}개`),
+        ];
 
-        resultBox.innerHTML = `
-            <p>${badge}</p>
-            <p><strong>신뢰도:</strong> ${toPercent(data.confidence)}</p>
-            <p><strong>검출 수:</strong> ${detections.length}개</p>
-            ${detectionItems ? `<ul class="detection-list">${detectionItems}</ul>` : ""}
-            <p class="muted">파일: ${data.file_name} (${data.width} × ${data.height})</p>
-            <p class="muted">모델: ${data.model_name} · 분석 시간 ${data.inference_ms} ms</p>
-        `;
+        if (detections.length > 0) {
+            const list = document.createElement("ul");
+            list.className = "detection-list";
+            for (const d of detections) {
+                const li = document.createElement("li");
+                li.textContent = `${d.label || "-"} (${toPercent(d.confidence)})`;
+                list.append(li);
+            }
+            lines.push(list);
+        }
+
+        lines.push(
+            makeLine(`파일: ${data.file_name} (${data.width} × ${data.height})`, "muted"),
+            makeLine(`모델: ${data.model_name} · 분석 시간 ${data.inference_ms} ms`, "muted"),
+        );
+
+        resultBox.replaceChildren(...lines);
     }
 
     // ------------------------------
@@ -113,7 +151,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         inferBtn.disabled = true;
         inferBtn.textContent = "추론 중...";
-        resultBox.innerHTML = `<p class="muted">AI 추론 중입니다...</p>`;
+        showMessage("AI 추론 중입니다...");
 
         try {
             const formData = new FormData();
@@ -125,7 +163,7 @@ document.addEventListener("DOMContentLoaded", function () {
             renderResult(response.data);
         } catch (error) {
             console.error("AI 추론 실패:", error.response?.data || error);
-            resultBox.innerHTML = `<p class="error-text">추론 실패: ${getErrorMessage(error)}</p>`;
+            showMessage("추론 실패: " + getErrorMessage(error), "error-text");
         } finally {
             inferBtn.textContent = "AI 추론";
             updateInferButton();

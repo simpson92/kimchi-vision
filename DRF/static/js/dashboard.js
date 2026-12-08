@@ -236,12 +236,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // 로그아웃 (A3) → 메인으로
     // ------------------------------
     dashLogoutBtn.addEventListener("click", async function () {
-        try {
-            await api.post("/accounts/api/logout/", { refresh: getRefreshToken() });
-        } catch (error) {
-            console.error("로그아웃 실패:", error.response?.data || error);
-        }
-        clearTokens();
+        await logout();
         location.href = "/";
     });
 
