@@ -17,7 +17,7 @@
 | 기능 | 설명 | 상태 |
 | --- | --- | --- |
 | 회원가입 · 로그인 | ID · PW 회원가입, JWT 토큰 로그인 (Access 30분 · Refresh 1일, 만료 시 자동 갱신, 로그아웃 시 Refresh 폐기) | ✅ |
-| AI 검사 | 이미지 업로드 → FastAPI 추론 → 판정 · 확신도 · 검출 목록 표시 | ✅ |
+| AI 검사 | 이미지 업로드 → FastAPI 실제 모델(exp001) 추론 → 판정 · 확신도 · 검출 목록 표시 | ✅ |
 | 검사 기록 저장 | 요청 · 결과 · 검출 상세 · 원본을 한 번에 저장, 실패도 기록, 일별 마트 자동 갱신 | ✅ |
 | 검사 이력 API | 내 기록 목록 · 상세 · 이미지 · 숨김, 관리자는 전체 이력 | ✅ API · 📋 화면 |
 | 관리자 통계 API | 요약 숫자 · 일별 OK/NG · 이물 종류별 검출 수 | ✅ API · 📋 화면 |
@@ -91,7 +91,11 @@ kimchi-vision/
 
 ![검사 화면 Figma](docs/images/screen_desktop1_figma.png)
 
-> 실행 화면 캡처는 `docs/images/` 에 추가합니다. (로그인 · 검사 결과 · 이력 · 대시보드)
+검사 결과 (실제 모델 추론, 2026-12-08)
+
+![검사 결과 화면](docs/images/ai-serving/03_화면_추론결과.png)
+
+> 실행 화면 캡처는 `docs/images/` 에 추가합니다. (로그인 · 이력 · 대시보드)
 
 ---
 
@@ -108,6 +112,14 @@ kimchi-vision/
 kimchi/detection-model/models/final/final_best.pt
 ```
 
+| 모델 항목 | 내용 |
+| --- | --- |
+| 모델 | 교과 8 Final Model = exp001 (YOLO11, imgsz 1280 · conf 0.25) |
+| 받는 곳 | 팀원에게 직접 받기 (교과 8 `models/final/final_best.pt`, 약 5.3MB) |
+| 맞는 파일인지 확인 | `sha256sum final_best.pt` → `029c0e92e59467fb…` 로 시작 |
+| 다른 위치에 둘 때 | 환경변수 `MODEL_PATH` 로 경로 지정 |
+| AI 서버 환경 | Python 3.12 · ultralytics 8.4.225 · torch 2.15.0 (CPU) · fastapi 0.165.0 (`AI/uv.lock` 고정) |
+
 ### AI 서버 (FastAPI, 8001)
 
 ```bash
@@ -120,7 +132,10 @@ uv sync
 uv run uvicorn app.main:app --reload --port 8001
 ```
 
-확인: http://127.0.0.1:8001/health
+확인: http://127.0.0.1:8001/health (`"status": "ok"` 면 모델 로딩 완료) · Swagger: http://127.0.0.1:8001/docs
+
+- `127.0.0.1` 에만 열립니다(외부에서 접속 불가, 브라우저는 FastAPI 를 직접 부르지 않음).
+- AI 서버를 켜지 않고 검사하면 503 "AI 서버에 연결할 수 없습니다" 가 나오고 검사는 실패로 기록됩니다.
 
 ### 웹 서버 (Django, 8000)
 
