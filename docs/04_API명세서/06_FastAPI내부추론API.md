@@ -7,7 +7,7 @@
 | 항목 | 내용 |
 | --- | --- |
 | 서버 | `AI/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음) |
-| 호출 주체 | `DRF/ai_gateway/services.py` 의 `analyze_image()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(30초) (`DRF/config/settings.py`) |
+| 호출 주체 | `DRF/ai_gateway/services.py` 의 `analyze_image()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(15초, 화면 추론 요청은 20초로 더 길게) (`DRF/config/settings.py`) |
 | 참조 기능 · API | F-04 ~ F-08 AI 검사 · I1 `POST /inspections/api/inference/` |
 | 인증 | 없음 (로컬 내부 호출로 제한. 사용자 인증 · 권한은 Django 가 I1 에서 확인) |
 | 하는 일 | 모델 로딩 · 이미지 검증 · YOLO 추론 · 검출 결과 반환 |
@@ -85,7 +85,7 @@ FastAPI 는 Django 만 부르기 때문에, 사용자에게는 I1 의 응답으�
 | 상황 | Django 에서 잡히는 것 | DB 기록 | I1 응답 |
 | --- | --- | --- | --- |
 | AI 서버 꺼짐 | `requests.ConnectionError` → `AIServerError` | Job `FAILED`, `error_msg` "AI 서버 오류: …Connection refused" | 503 |
-| 30초 안에 응답 없음 | `requests.Timeout` → `AIServerError` | Job `FAILED`, `error_msg` "…Read timed out" | 503 |
+| 15초 안에 응답 없음 | `requests` 시간 초과 → `AIServerError` | Job `FAILED`, `error_msg` "…TimeoutError('timed out')" | 503 |
 | FastAPI 가 400 · 413 · 500 | `raise_for_status()` → `AIServerError` | Job `FAILED`, `error_msg` 에 상태 코드 | 503 |
 | 응답 JSON 모양이 다름 | `KeyError` 등 → `AIServerError` | Job `FAILED`, `error_msg` "AI 서버 응답 형식이 다릅니다 …" | 503 |
 
