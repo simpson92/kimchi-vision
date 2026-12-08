@@ -158,7 +158,8 @@ document.addEventListener("DOMContentLoaded", function () {
             formData.append("image", file);
 
             // FormData 를 보내면 axios 가 multipart/form-data
-            const response = await api.post("/inspections/api/inference/", formData);
+            // 추론만 20초 : Django 가 AI 서버를 15초 기다리므로(settings.AI_SERVER_TIMEOUT) 그보다 길게
+            const response = await api.post("/inspections/api/inference/", formData, { timeout: 20000 });
 
             renderResult(response.data);
         } catch (error) {
