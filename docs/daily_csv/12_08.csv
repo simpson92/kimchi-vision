@@ -1,0 +1,27 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-08,김하민,Docs,urls.py 주석 수정,inspections/urls.py 주석 1줄 수정,완료,PR #27 · 43debc7
+2026-12-08,심준형,Done,주석 수정 PR 리뷰 · 머지,urls.py 주석 수정(#27) 리뷰 후 머지,완료,PR #27
+2026-12-08,심준형,Docs,JWT · 권한 확인 캡처,Postman 으로 토큰 없이 S1 호출 401 · 일반 사용자 토큰 발급 200 · 일반 사용자로 S1 호출 403 캡처 (06 실행검증용),완료,Postman
+2026-12-08,심준형,Docs,코드 최적화 점검,강사님 8번 기준으로 전체 코드 점검 · 필수 2 · 권장 6 · 심화 1 · 수정 불필요 분류 · 점검 전 테스트 79개 통과,완료,8 코드 최적화
+2026-12-08,심준형,Fix,추론 결과 XSS 방지,inference.js 결과 표시 innerHTML → textContent (업로드 파일명에 태그가 있어도 글자로 표시),완료,PR #28 · 62e6634
+2026-12-08,심준형,Fix,requirements.txt 보완,djangorestframework-simplejwt · pyjwt · tzdata 추가 (uv.lock 기준) · requirements 만으로 새 환경 설치 후 테스트 통과,완료,PR #28 · 62e6634
+2026-12-08,심준형,Refactor,마트 날짜 계산 중복 제거,dashboard/services.py build_daily_mart 가 kst_range 재사용,완료,PR #28 · 62e6634
+2026-12-08,심준형,Refactor,로그아웃 코드 합치기,api.js 에 logout() 추가 · auth.js · dashboard.js 가 같이 사용,완료,PR #28 · 62e6634
+2026-12-08,심준형,Refactor,안 쓰는 파일 정리,uv init 기본 파일 DRF/src · AI/src 삭제 · pyproject scripts · build-system 삭제 · uv.lock 갱신 · ai_gateway admin · models 안 쓰는 import 삭제,완료,PR #28 · 62e6634
+2026-12-08,심준형,Done,7번 AI 서빙 실제 모델 연결,final_best.pt(exp001)를 FastAPI(:8001)에 올려 검증 · /health 모델 로딩 · /predict 이물 사진 6개 검출 · 단색 사진 검출 없음 · 텍스트 파일 400 · 검사 버튼 → Django → FastAPI → DB 저장 → 화면 일치(Job 4 NG) · FastAPI 꺼짐 시 503 · Job FAILED · 코드 변경 없음,완료,PR #29 · 8a375ae
+2026-12-08,심준형,Docs,AI 서빙 문서 반영,04 API명세서 6장 FastAPI 내부 추론 API 신규 · 01 API 목록 · 06 실행검증 AI-V1 ~ V8 · 기능 파이프라인에 실제 추론 경로 · 07 공통개발규약 · README · 캡처 4장(docs/images/ai-serving),완료,PR #29 · 8a375ae
+2026-12-08,심준형,Fix,AI 추론 timeout 조정,FastAPI 멈춤 시 화면(10초)이 Django(30초)보다 먼저 끊겨 원인 안내를 못 받던 문제 · AI_SERVER_TIMEOUT 30초 → 15초 · inference.js 추론 요청만 20초 · 재검증 15.25초에 503 안내 · 버튼 복구,완료,PR #29 · 8ece275
+2026-12-08,심준형,Docs,timeout 검증 · 규칙 반영,06 AI-V7 응답 지연 검증 결과(수정 전 · 후) · 04 · 07 에 timeout 규칙(화면 > Django) 추가,완료,PR #29 · fcf6f4e
+2026-12-08,심준형,Docs,kimchi 폴더 README · reports 정리,kimchi/ 에 잘못 들어간 다른 과제(콩잎) README · reports 3개 · 흐름도 2장 삭제 · kimchi/README 를 김치 라벨 검수 → 검출 모델 내용으로 다시 작성,완료,PR #30 · 7f15690
+2026-12-08,김하민,Done,PR 리뷰 · 머지,코드 리뷰 반영(#28) · AI 서빙(#29) · kimchi README 정리(#30) 리뷰 후 머지,완료,PR #28 · #29 · #30
+2026-12-08,심준형,Docs,검증 정리 자료,AI 서빙 검증 정리 PDF · JWT 인증 검증 정리 PDF 작성 (캡처 기준),완료,개인 정리
+2026-12-08,심준형,Docs,멘토링 사전제출서,1회차 팀 사전제출서 작성 · 모델 성능 개선 질문 정리,완료,멘토링
+2026-12-08,심준형,Docs,JWT 실제 코드 흐름 보완,JWT 실제 코드 흐름 PDF 에 장면 ⑦ 관리자 대시보드(IsAdminUser) · ⑧ 검사 이력 · 상세 · 이미지 API 추가 (main 1949b43 기준),완료,개인 정리
+2026-12-08,심준형,Todo,AI 전송 시 JPEG 재압축,ai_gateway 가 원본을 JPEG 로 다시 압축해서 보냄(확신도 0.0001 차이) → 원본 그대로 보낼지 팀 합의 후 결정,예정,ai_gateway/services.py
+2026-12-08,심준형,Todo,build_today_mart 사용 여부,지금 안 쓰임 · 10번 비동기(Celery) 때 쓸지 결정,예정,dashboard/services.py
+2026-12-08,심준형,Todo,숨긴 기록 통계 포함 테스트,12/04 에서 넘어옴 · I5 숨김 기록도 S1 ~ S3 · 마트에 포함되는지 dashboard 테스트로 확인,예정,dashboard/tests.py
+2026-12-08,심준형,Todo,README 실행 화면 캡처,로그인 · 대시보드 캡처(디자인 손본 뒤) · /history/ 는 팀원 화면 완성 후,예정,README · docs/images
+2026-12-08,김하민,Todo,P2 /history/ 화면,내 검사 이력 화면(I2 ~ I5) · 12/07 에서 넘어옴,예정,docs/05
+2026-12-08,심준형,Todo,9번 SQLite → PostgreSQL,강사님 다음 회차 · 전환 후 DB 저장 · 조회 캡처,예정,DRF/config/settings.py
+2026-12-08,심준형,Todo,views.py 주석 401 로 수정,inspections/views.py 주석에 미로그인 403 으로 적힌 부분 · 실제 응답은 401 (JWT 도입 후),예정,inspections/views.py
+2026-12-08,김하민,Todo,이력 화면 이미지 불러오기 방식,I4 이미지 API 를 img src 로 바로 쓰면 Bearer 토큰이 안 붙어 401 · /history/ 화면에서는 api 로 blob 받아 표시,예정,I4 · docs/05
