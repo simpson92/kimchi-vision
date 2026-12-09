@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from dashboard.serializers import DateRangeQuerySerializer
+from dashboard.serializers import DateRangeInputSerializer
 
 from .models import InferenceEvent, InspectionJob
 
@@ -29,10 +29,10 @@ class InspectionRunInputSerializer(serializers.Serializer):
         return value
 
 
-class JobListInputSerializer(DateRangeQuerySerializer):
+class JobListInputSerializer(DateRangeInputSerializer):
     """
     [I2] 검사 이력 목록 쿼리 검사
-    - date_from · date_to 검사(기본 최근 7일, 최대 366일)는 DateRangeQuerySerializer 를 물려받아 그대로 사용
+    - date_from · date_to 검사(기본 최근 7일, 최대 366일)는 DateRangeInputSerializer 를 물려받아 그대로 사용
     - 여기에는 목록에만 있는 필터만 추가
     """
 

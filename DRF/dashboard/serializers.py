@@ -7,7 +7,7 @@ DEFAULT_DAYS = 7
 MAX_DAYS = 366
 
 
-class DateRangeQuerySerializer(serializers.Serializer):
+class DateRangeInputSerializer(serializers.Serializer):
     """[S1 · S2 · S3] 통계 기간 쿼리 검사. 날짜를 안 주면 최근 7일(오늘 포함)"""
 
     date_from = serializers.DateField(required=False)

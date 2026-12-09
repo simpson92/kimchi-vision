@@ -8,7 +8,7 @@ from inspections.models import DetectionResult, InferenceEvent, InspectionJob
 from .models import InspectionMart, LakehouseRaw
 
 
-def build_daily_mart(target_date: date) -> InspectionMart:
+def mart_build_daily(target_date: date) -> InspectionMart:
     """
     [마트 만들기] 하루치 추론 결과 → 검사 마트 1줄
 
@@ -19,8 +19,8 @@ def build_daily_mart(target_date: date) -> InspectionMart:
       → 하루에 몇 번을 다시 실행해도 결과가 같습니다.
     """
 
-    # 1️⃣ 한국 시간 기준 하루의 시작과 끝 (시작 ≤ recorded_at < 끝) — 기간 계산은 kst_range 하나로
-    start, end = kst_range(target_date, target_date)
+    # 1️⃣ 한국 시간 기준 하루의 시작과 끝 (시작 ≤ recorded_at < 끝) — 기간 계산은 to_kst_range 하나로
+    start, end = to_kst_range(target_date, target_date)
 
     # 2️⃣ 그날의 추론 결과를 판정별로 한 번에 세기 (SQL 의 COUNT ... FILTER / CASE WHEN)
     counts = InferenceEvent.objects.filter(
@@ -46,21 +46,21 @@ def build_daily_mart(target_date: date) -> InspectionMart:
     return mart
 
 
-def build_today_mart() -> InspectionMart:
+def mart_build_today() -> InspectionMart:
     """오늘(한국 시간) 마트 만들기 — 관리자 버튼이나 스케줄러에서 부르기 편하게"""
-    return build_daily_mart(timezone.localdate())
+    return mart_build_daily(timezone.localdate())
 
 
-def refresh_mart_for(recorded_at: datetime) -> InspectionMart:
+def mart_build_for(recorded_at: datetime) -> InspectionMart:
     """
     [검사 직후 마트 갱신]
     - 추론 결과가 저장된 시각(recorded_at)의 한국 날짜 마트를 다시 계산
     - 집계 쿼리 1번이라 검사할 때마다 불러도 부담이 적음
     """
-    return build_daily_mart(timezone.localdate(recorded_at))
+    return mart_build_daily(timezone.localdate(recorded_at))
 
 
-def save_lakehouse_raw(event, device, object_uri, file_sha256, payload) -> LakehouseRaw:
+def lakehouse_raw_create(event, device, object_uri, file_sha256, payload) -> LakehouseRaw:
     """
     [원본 보관] 추론 결과 1건 → 레이크하우스 원본 1줄
     - object_uri : 원본 이미지가 저장된 위치 (media 폴더 기준, 예: uploads/2026/12/04/abc.jpg)
@@ -76,7 +76,7 @@ def save_lakehouse_raw(event, device, object_uri, file_sha256, payload) -> Lakeh
     )
 
 
-def kst_range(date_from: date, date_to: date):
+def to_kst_range(date_from: date, date_to: date):
     """한국 날짜 기간 → (시작 00:00, 끝 다음 날 00:00). 시작 ≤ 시각 < 끝"""
     tz = timezone.get_current_timezone()
     start = datetime.combine(date_from, time.min, tzinfo=tz)
@@ -84,21 +84,21 @@ def kst_range(date_from: date, date_to: date):
     return start, end
 
 
-def percent(part, whole):
+def to_percent(part, whole):
     """비율(%) 소수 둘째 자리. 분모가 0이면 None"""
     if not whole:
         return None
     return round(part / whole * 100, 2)
 
 
-def build_summary(date_from: date, date_to: date) -> dict:
+def stats_build_summary(date_from: date, date_to: date) -> dict:
     """
     [S1] 요약 숫자 카드
     - 요청 수 · 실패율 · 평균 처리 시간 : InspectionJob (요청 시각 기준)
     - OK · NG · UNKNOWN · 불량률 : InspectionMart (날짜 기준)
     - 검출 이물 수 : DetectionResult (결과 시각 기준)
     """
-    start, end = kst_range(date_from, date_to)
+    start, end = to_kst_range(date_from, date_to)
 
     jobs = InspectionJob.objects.filter(requested_at__gte=start, requested_at__lt=end).aggregate(
         total=Count("id"),
@@ -130,14 +130,14 @@ def build_summary(date_from: date, date_to: date) -> dict:
         "ok_count": ok,
         "ng_count": ng,
         "unknown_count": unknown,
-        "defect_rate": percent(ng, ok + ng),
-        "failure_rate": percent(jobs["failed"], jobs["success"] + jobs["failed"]),
+        "defect_rate": to_percent(ng, ok + ng),
+        "failure_rate": to_percent(jobs["failed"], jobs["success"] + jobs["failed"]),
         "detection_count": detection_count,
         "avg_duration_ms": round(jobs["avg_ms"], 1) if jobs["avg_ms"] is not None else None,
     }
 
 
-def build_daily(date_from: date, date_to: date) -> dict:
+def stats_build_daily(date_from: date, date_to: date) -> dict:
     """
     [S2] 일별 OK / NG
     - 원본 : InspectionMart (날짜 1줄)
@@ -164,14 +164,14 @@ def build_daily(date_from: date, date_to: date) -> dict:
     return {"date_from": date_from, "date_to": date_to, "days": days}
 
 
-def build_classes(date_from: date, date_to: date) -> dict:
+def stats_build_classes(date_from: date, date_to: date) -> dict:
     """
     [S3] 클래스별 검출 수
     - 원본 : DetectionResult (결과 시각 recorded_at 기준)
     - detection_count : 이물 개수 / inspection_count : 그 이물이 1개 이상 나온 검사 수
     - 검출 수가 많은 순서. 한 번도 안 나온 클래스는 빠짐
     """
-    start, end = kst_range(date_from, date_to)
+    start, end = to_kst_range(date_from, date_to)
 
     rows = (
         DetectionResult.objects.filter(

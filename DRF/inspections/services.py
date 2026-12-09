@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ai_gateway.services import AIServerError, ai_server_predict, upload_open
-from dashboard.services import refresh_mart_for, save_lakehouse_raw
+from dashboard.services import mart_build_for, lakehouse_raw_create
 
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
 
@@ -168,7 +168,7 @@ def inspection_run(user, image_file):
             ])
 
             # 원본 보관은 dashboard 앱의 일이라 dashboard 의 함수에 맡김
-            save_lakehouse_raw(
+            lakehouse_raw_create(
                 event=event,
                 device=device,
                 object_uri=img_path,
@@ -188,7 +188,7 @@ def inspection_run(user, image_file):
 
     # 4️⃣ 오늘 마트 갱신 (실패해도 검사 자체는 성공이므로 로그만 남김)
     try:
-        refresh_mart_for(event.recorded_at)
+        mart_build_for(event.recorded_at)
     except Exception:
         logger.exception("마트 갱신 실패 (event=%s)", event.event_id)
 
