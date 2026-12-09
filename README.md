@@ -76,7 +76,7 @@ kimchi-vision/
 │   ├── ai_gateway/               FastAPI 호출 통로
 │   ├── dashboard/                원본 · 마트 · 관리자 통계
 │   ├── templates/                base.html · inspections/main.html
-│   └── static/                   css/style.css · js/api.js · auth.js · inference.js
+│   └── static/                   css/style.css · js/api.js · auth.js · main.js
 ├── AI/                           FastAPI AI 서버 (:8001)
 │   └── app/                      main.py · model.py · config.py
 └── kimchi/                       이전 교과 결과 (모델 학습 · 평가 · 라벨링 도구)

@@ -14,7 +14,7 @@
 | A4 | 로그인 상태 확인 | GET | `/accounts/api/me/` | 누구나 | 공통 상단 | ✅ 있음 (`is_staff` 포함) |
 | A5 | 토큰 발급 (JWT 로그인) | POST | `/accounts/api/token/` | 누구나 | 공통 상단 | ✅ 있음 |
 | A6 | 토큰 갱신 | POST | `/accounts/api/token/refresh/` | 누구나 (Refresh 필요) | 공통 (`api.js` 자동) | ✅ 있음 |
-| I1 | 검사 실행 (추론 + 저장) | POST | `/inspections/api/inference/` | 로그인 | `/` | ✅ 있음 |
+| I1 | 검사 실행 (추론 + 저장) | POST | `/inspections/api/jobs/` | 로그인 | `/` | ✅ 있음 |
 | I2 | 검사 이력 목록 | GET | `/inspections/api/jobs/` | 로그인 (본인 것만) · `scope` · `user` 는 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
 | I3 | 검사 상세 (+ 검출 박스) | GET | `/inspections/api/jobs/{job_id}/` | 본인 · 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
 | I4 | 검사 이미지 | GET | `/inspections/api/jobs/{job_id}/image/` | 본인 · 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
@@ -37,14 +37,14 @@
 
 | API | 위치 |
 | --- | --- |
-| A3 · A4 | `accounts/views.py` 의 `logout_api` (Refresh 블랙리스트) · `me_api` |
+| A3 · A4 | `accounts/views.py` 의 `auth_logout_api` (Refresh 블랙리스트) · `auth_me_api` |
 | A5 · A6 | `accounts/urls.py` (SimpleJWT `TokenObtainPairView` · `TokenRefreshView`), 설정은 `config/settings.py` 의 `SIMPLE_JWT` |
 | 토큰 저장 · 자동 갱신 | `static/js/api.js` · `auth.js` |
-| I2 ~ I5 | `inspections/views.py` · `serializers.py` · `urls.py` (권한 공통 함수 `get_visible_job`) |
+| I2 ~ I5 | `inspections/views.py` · `serializers.py` · `urls.py` (권한 공통 함수 `job_get_visible`) |
 | I5 숨김 칸 | `inspections/models.py` 의 `InspectionJob.is_hidden` (Migration `0002`) |
 | S1 ~ S3 | `dashboard/views.py` · `services.py` · `urls.py` (+ `config/urls.py` 에 `dashboard/` 연결) |
 | 공개 `/media/` 제거 | `config/urls.py` (`static(MEDIA_URL…)` 삭제) |
-| AI-01 · AI-02 | `AI/app/main.py` (`health` · `predict_api`) · `model.py` (`get_model` · `predict`) · `config.py`, 호출은 `DRF/ai_gateway/services.py` 의 `analyze_image` |
+| AI-01 · AI-02 | `AI/app/main.py` (`health` · `predict_api`) · `model.py` (`ai_model_get` · `predict`) · `config.py`, 호출은 `DRF/ai_gateway/services.py` 의 `ai_server_predict` |
 | 테스트 | 각 앱 `tests.py` — 권한(본인 · 남 · 관리자 · 비로그인) × API 별 상태 코드 |
 
 | 남은 일 | 위치 |
