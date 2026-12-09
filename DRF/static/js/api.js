@@ -156,6 +156,53 @@ async function fetchAuthLogout() {
     clearTokens();
 }
 
+// ------------------------------
+// 세션(Access 토큰) 남은 시간 표시
+// JWT 는 "헤더.페이로드.서명" 세 조각이고, 가운데 페이로드에 만료 시각 exp(초 단위)가 들어 있음
+// 서명 확인은 서버 일이고, 화면은 남은 시간만 보여 주면 되므로 여기서는 읽기만 함
+// ------------------------------
+function getTokenExpiryMs(token) {
+    try {
+        // base64url → base64 로 바꾼 뒤 해독 (- → +, _ → /)
+        const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        const data = JSON.parse(atob(payload));
+        return data.exp * 1000;   // exp 는 초 → 자바스크립트 Date 는 밀리초
+    } catch (error) {
+        return null;              // 토큰 모양이 이상하면 표시하지 않음
+    }
+}
+
+// 125 → "2분 5초"
+function formatRemaining(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds % 60;
+    return minutes + "분 " + rest + "초";
+}
+
+// 1초마다 localStorage 의 Access 토큰을 다시 읽어서 남은 시간을 그림
+// → 자동 갱신(refresh)으로 토큰이 바뀌면 다음 1초에 저절로 30분부터 다시 셈
+function startSessionTimer(element) {
+    if (!element) return;
+
+    function tick() {
+        const access = getAccessToken();
+        const expiryMs = access ? getTokenExpiryMs(access) : null;
+
+        if (!expiryMs) {
+            element.textContent = "";
+            return;
+        }
+
+        const remaining = Math.max(0, Math.floor((expiryMs - Date.now()) / 1000));
+        element.textContent = remaining > 0
+            ? "세션 " + formatRemaining(remaining) + " 남음"
+            : "세션 만료 (다음 요청 때 자동 연장)";
+    }
+
+    tick();                       // 처음 한 번 바로 그리고
+    return setInterval(tick, 1000);   // 이후 1초마다
+}
+
 // 전역으로 사용 가능하게 등록
 window.api = api;
 window.getErrorMessage = getErrorMessage;
@@ -165,3 +212,4 @@ window.saveTokens = saveTokens;
 window.clearTokens = clearTokens;
 window.getRefreshToken = getRefreshToken;
 window.fetchAuthLogout = fetchAuthLogout;
+window.startSessionTimer = startSessionTimer;
