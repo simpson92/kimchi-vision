@@ -5,7 +5,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from PIL import Image
 
 from .config import MAX_UPLOAD_BYTES, MODEL_NAME, MODEL_PATH
-from .model import get_model, predict
+from .model import ai_model_get, ai_model_predict
 
 
 @asynccontextmanager
@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI):
     - 서버가 켜질 때 모델을 미리 한 번 로드
     - 그래야 첫 번째 추론 요청이 느려지지 않습니다.
     """
-    get_model()
+    ai_model_get()
     yield
 
 
@@ -23,7 +23,7 @@ app = FastAPI(title="Kimchi AI Server", lifespan=lifespan)
 
 
 @app.get("/health")
-def health():
+def health_api():
     """
     [상태 확인]
     GET /health
@@ -59,7 +59,7 @@ def predict_api(image: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="이미지 파일이 아닙니다.")
 
     # 3️⃣ 추론
-    result = predict(pil_image)
+    result = ai_model_predict(pil_image)
 
     # 4️⃣ 결과 반환
     return {
