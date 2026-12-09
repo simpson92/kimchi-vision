@@ -1,0 +1,21 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-09,심준형,Docs,07 공통개발규약 v4.0,0장 · 9장 문서 ID · 표 규칙(ID-xx) · 10장 이름 규칙(NM-xx) 추가 · 문서의 함수 · 파일 이름을 새 이름으로,완료,PR #32 · dbe33e9
+2026-12-09,심준형,Refactor,코드 이름 규칙 적용,07 10장 기준 앱 단위로 이름 변경 (accounts → ai_gateway · AI → inspections → dashboard → JS · HTML) · 동작은 그대로 · inference.js → main.js,완료,PR #32 · 9ac84da ~ 700fd40
+2026-12-09,심준형,Refactor,I1 주소 합치기,검사 실행(POST)과 목록(GET)을 POST /inspections/api/jobs/ 하나로 · job_list_create_api,완료,PR #32 · 1a5e7c7
+2026-12-09,심준형,Docs,화면 문서 이름 반영,화면 문서의 HTML id · 이벤트 함수 이름을 새 이름으로,완료,PR #32 · 0f8b62d
+2026-12-09,심준형,Docs,문서 ID · 표 규칙 적용,04 · 05 · 06 표 주 ID 맨 앞 · 다른 ID 맨 뒤 + 이름 · SCR-01 ~ 04 · M · V-영역-NN · KPI-01 번호 · ERD 키 색칠본으로 교체,완료,PR #33 · b278856
+2026-12-09,심준형,Done,세션 남은 시간 표시,상단 바에 Access 토큰 남은 시간 X분 X초 표시 (1초마다 갱신 · 화면은 읽기만),완료,PR #34 · 2cdd490
+2026-12-09,심준형,Done,SCR-02 내 검사 이력 화면,/history/ 화면 · H1 필터 · H2 표 · H3 페이지 · H4 상세 · H5 이미지 + 박스 · H6 삭제 · 이미지는 api 로 blob 받아 표시 · 서버 값은 textContent,완료,PR #35 · 618ce56
+2026-12-09,심준형,Docs,화면 구성도 실제 스크린샷,05 화면 구성도 SCR-01 ~ 03 를 실제 화면 캡처로 교체,완료,PR #36 · 61a803a
+2026-12-09,심준형,Done,공통 상단 메뉴,관리자에게 [대시보드] 버튼 · 대시보드에 [내 이력] 버튼 · 세 화면 메뉴 통일,완료,PR #37 · 17425e3
+2026-12-09,심준형,Docs,스크린샷 요소 번호 표시,05 화면 구성도 캡처에 요소 번호(M · H · D) 표시,완료,PR #38 · 630b869
+2026-12-09,심준형,Done,PR 머지,이름 규칙(#32) · 문서 ID(#33) · 세션 시간(#34) · 이력 화면(#35) · 상단 메뉴(#37) 머지,완료,PR #32 · #33 · #34 · #35 · #37
+2026-12-09,김하민,Done,PR 리뷰 · 머지,화면 스크린샷(#36) · 요소 번호(#38) 리뷰 후 머지,완료,PR #36 · #38
+2026-12-09,심준형,Docs,기술문서 정리 자료,이름 · ID 규칙 반영 정리 PDF · 현업에서 먼저 챙기는 것들 정리 (pre-commit · CI · 결정 기록 등),완료,개인 정리
+2026-12-09,심준형,Todo,AI 전송 시 JPEG 재압축,12/08 에서 넘어옴 · 원본 그대로 보낼지 팀 합의 후 결정,예정,ai_gateway/services.py
+2026-12-09,심준형,Todo,build_today_mart 사용 여부,12/08 에서 넘어옴 · 10번 비동기(Celery) 때 쓸지 결정,예정,dashboard/services.py
+2026-12-09,심준형,Todo,숨긴 기록 통계 포함 테스트,12/04 에서 넘어옴 · I5 숨김 기록도 S1 ~ S3 · 마트에 포함되는지 dashboard 테스트로 확인,예정,dashboard/tests.py
+2026-12-09,심준형,Todo,views.py 주석 401 로 수정,inspections/views.py 주석에 미로그인 403 으로 적힌 부분 (147 · 230줄) · 실제 응답은 401,예정,inspections/views.py
+2026-12-09,심준형,Todo,README 실행 화면 캡처,로그인 · 대시보드 · /history/ 캡처 (docs/images/screens 재사용 가능),예정,README · docs/images
+2026-12-09,심준형,Todo,9번 SQLite → PostgreSQL,강사님 다음 회차 · 전환 후 DB 저장 · 조회 캡처,예정,DRF/config/settings.py
+2026-12-09,심준형,Todo,pre-commit · CI,07 규약을 도구가 지키게 (ruff · GitHub Actions 테스트) · 팀 합의 후,예정,07 공통개발규약
