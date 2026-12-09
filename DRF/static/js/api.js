@@ -70,7 +70,7 @@ api.interceptors.request.use(function (config) {
 
 let refreshPromise = null;
 
-function refreshAccessToken() {
+function fetchAuthTokenRefresh() {
     if (!refreshPromise) {
         refreshPromise = axios
             .post("/accounts/api/token/refresh/", { refresh: getRefreshToken() })
@@ -100,7 +100,7 @@ api.interceptors.response.use(
         original._retry = true;
 
         try {
-            const access = await refreshAccessToken();
+            const access = await fetchAuthTokenRefresh();
             original.headers["Authorization"] = "Bearer " + access;
             return api(original);
         } catch (refreshError) {
@@ -132,9 +132,9 @@ function getErrorMessage(error) {
 
 // ------------------------------
 // 로그인 상태가 바뀌었다고 다른 JS 에 알리기
-// auth.js 가 보내고 → inference.js 가 받아서 ② 버튼을 켜고 끔
+// auth.js 가 보내고 → main.js 가 받아서 ② 버튼을 켜고 끔
 // ------------------------------
-function notifyAuthChanged(isAuthenticated, username = "") {
+function emitAuthChanged(isAuthenticated, username = "") {
     document.dispatchEvent(
         new CustomEvent("auth:changed", {
             detail: { isAuthenticated, username },
@@ -147,7 +147,7 @@ function notifyAuthChanged(isAuthenticated, username = "") {
 // 서버 호출이 실패해도 토큰은 지움 (화면에서는 로그아웃 된 상태로)
 // auth.js (메인) · dashboard.js (대시보드) 가 같이 씀
 // ------------------------------
-async function logout() {
+async function fetchAuthLogout() {
     try {
         await api.post("/accounts/api/logout/", { refresh: getRefreshToken() });
     } catch (error) {
@@ -159,9 +159,9 @@ async function logout() {
 // 전역으로 사용 가능하게 등록
 window.api = api;
 window.getErrorMessage = getErrorMessage;
-window.notifyAuthChanged = notifyAuthChanged;
+window.emitAuthChanged = emitAuthChanged;
 
 window.saveTokens = saveTokens;
 window.clearTokens = clearTokens;
 window.getRefreshToken = getRefreshToken;
-window.logout = logout;
+window.fetchAuthLogout = fetchAuthLogout;

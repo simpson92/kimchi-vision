@@ -16,18 +16,18 @@ from rest_framework.test import APITestCase
 from inspections.models import AIModel, DetectionResult, InferenceEvent, InspectionJob
 
 from .models import InspectionMart
-from .services import build_daily_mart
+from .services import mart_build_daily
 
 KST = ZoneInfo("Asia/Seoul")
 
 
-class DailyMartTests(TestCase):
+class MartBuildDailyTests(TestCase):
     def setUp(self):
         self.model = AIModel.objects.create(
             name="kimchi-yolo11", version="exp001", weights_path="w.pt", imgsz=1280, conf_threshold=0.25
         )
 
-    def add_event(self, decision, when):
+    def make_event(self, decision, when):
         """추론 결과 1건 만들기 (마트의 원본)"""
         job = InspectionJob.objects.create(img_path="uploads/x.jpg", status="SUCCESS")
         return InferenceEvent.objects.create(
@@ -36,14 +36,14 @@ class DailyMartTests(TestCase):
         )
 
     def test_한국_날짜_기준으로_판정별_건수를_센다(self):
-        self.add_event("NG", datetime(2026, 12, 4, 14, 0, tzinfo=KST))
-        self.add_event("OK", datetime(2026, 12, 4, 15, 0, tzinfo=KST))
+        self.make_event("NG", datetime(2026, 12, 4, 14, 0, tzinfo=KST))
+        self.make_event("OK", datetime(2026, 12, 4, 15, 0, tzinfo=KST))
         # 한국 08:30 = UTC 전날 23:30 → 그래도 12/04 로 세어야 함
-        self.add_event("UNKNOWN", datetime(2026, 12, 4, 8, 30, tzinfo=KST))
+        self.make_event("UNKNOWN", datetime(2026, 12, 4, 8, 30, tzinfo=KST))
         # 다른 날짜는 섞이면 안 됨
-        self.add_event("OK", datetime(2026, 12, 3, 23, 59, tzinfo=KST))
+        self.make_event("OK", datetime(2026, 12, 3, 23, 59, tzinfo=KST))
 
-        mart = build_daily_mart(date(2026, 12, 4))
+        mart = mart_build_daily(date(2026, 12, 4))
 
         self.assertEqual(
             (mart.ok_count, mart.ng_count, mart.unknown_count, mart.total_count),
@@ -51,16 +51,16 @@ class DailyMartTests(TestCase):
         )
 
     def test_다시_실행하면_새로_만들지_않고_덮어쓴다(self):
-        self.add_event("OK", datetime(2026, 12, 4, 10, 0, tzinfo=KST))
-        build_daily_mart(date(2026, 12, 4))
-        self.add_event("NG", datetime(2026, 12, 4, 11, 0, tzinfo=KST))
-        mart = build_daily_mart(date(2026, 12, 4))
+        self.make_event("OK", datetime(2026, 12, 4, 10, 0, tzinfo=KST))
+        mart_build_daily(date(2026, 12, 4))
+        self.make_event("NG", datetime(2026, 12, 4, 11, 0, tzinfo=KST))
+        mart = mart_build_daily(date(2026, 12, 4))
 
         self.assertEqual(InspectionMart.objects.filter(date=date(2026, 12, 4)).count(), 1)
         self.assertEqual(mart.total_count, 2)
 
     def test_결과가_없는_날은_0건(self):
-        mart = build_daily_mart(date(2026, 1, 1))
+        mart = mart_build_daily(date(2026, 1, 1))
         self.assertEqual(mart.total_count, 0)
 
     def test_합계가_안_맞으면_DB가_막는다(self):
@@ -68,7 +68,7 @@ class DailyMartTests(TestCase):
             InspectionMart.objects.create(date=date(2026, 1, 2), ok_count=1, ng_count=1, unknown_count=1, total_count=5)
 
 
-class SummaryApiTests(APITestCase):
+class StatsSummaryApiTests(APITestCase):
     """[S1] 요약 숫자 카드 : 관리자만 · 숫자 계산 · 빈 기간 · 날짜 오류"""
 
     url = "/dashboard/api/summary/"
@@ -81,7 +81,7 @@ class SummaryApiTests(APITestCase):
             name="kimchi-yolo11", version="exp001", weights_path="w.pt", imgsz=1280, conf_threshold=0.25
         )
 
-    def add_job(self, decision=None, boxes=0, duration_ms=100):
+    def make_job(self, decision=None, boxes=0, duration_ms=100):
         if decision is None:
             return InspectionJob.objects.create(img_path="x.jpg", status="FAILED")
         job = InspectionJob.objects.create(img_path="x.jpg", status="SUCCESS", duration_ms=duration_ms)
@@ -100,10 +100,10 @@ class SummaryApiTests(APITestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_숫자_계산(self):
-        self.add_job("OK", duration_ms=100)
-        self.add_job("NG", boxes=2, duration_ms=300)
-        self.add_job(None)
-        build_daily_mart(timezone.localdate())
+        self.make_job("OK", duration_ms=100)
+        self.make_job("NG", boxes=2, duration_ms=300)
+        self.make_job(None)
+        mart_build_daily(timezone.localdate())
         self.client.force_authenticate(self.admin)
 
         data = self.client.get(self.url).data
@@ -144,7 +144,7 @@ class SummaryApiTests(APITestCase):
         self.assertEqual(res.status_code, 400)
 
 
-class DailyApiTests(APITestCase):
+class StatsDailyApiTests(APITestCase):
     """[S2] 일별 OK / NG : 관리자만 · 빈 날은 0 · 날짜 순서"""
 
     url = "/dashboard/api/daily/"
@@ -187,7 +187,7 @@ class DailyApiTests(APITestCase):
         self.assertEqual(res.status_code, 400)
 
 
-class ClassesApiTests(APITestCase):
+class StatsClassesApiTests(APITestCase):
     """[S3] 클래스별 검출 수 : 관리자만 · 검출 수 / 검사 수 · 많은 순서 · 기간 밖 제외"""
 
     url = "/dashboard/api/classes/"
@@ -200,7 +200,7 @@ class ClassesApiTests(APITestCase):
             name="kimchi-yolo11", version="exp001", weights_path="w.pt", imgsz=1280, conf_threshold=0.25
         )
 
-    def add_event(self, boxes, when=None):
+    def make_event(self, boxes, when=None):
         """boxes : [(class_id, class_name), ...] 이물 1개당 1개"""
         job = InspectionJob.objects.create(img_path="x.jpg", status="SUCCESS")
         event = InferenceEvent.objects.create(
@@ -219,9 +219,9 @@ class ClassesApiTests(APITestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_검출_수와_검사_수_많은_순서(self):
-        self.add_event([(3, "insect")] * 3)
-        self.add_event([(3, "insect"), (0, "leaf_paper")])
-        self.add_event([(0, "leaf_paper")])
+        self.make_event([(3, "insect")] * 3)
+        self.make_event([(3, "insect"), (0, "leaf_paper")])
+        self.make_event([(0, "leaf_paper")])
         self.client.force_authenticate(self.admin)
 
         res = self.client.get(self.url)
@@ -233,7 +233,7 @@ class ClassesApiTests(APITestCase):
         ])
 
     def test_기간_밖_검출은_빠진다(self):
-        self.add_event([(3, "insect")], when=datetime(2026, 11, 1, 12, 0, tzinfo=KST))
+        self.make_event([(3, "insect")], when=datetime(2026, 11, 1, 12, 0, tzinfo=KST))
         self.client.force_authenticate(self.admin)
 
         res = self.client.get(self.url, {"date_from": "2026-12-01", "date_to": "2026-12-03"})

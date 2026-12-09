@@ -6,7 +6,7 @@
 {% block content %}
 <header class="topbar">
     <div class="auth-box">
-        <p><strong id="dashUserName"></strong> 님 (관리자)</p>
+        <p><strong id="dashUserNameText"></strong> 님 (관리자)</p>
         <a href="/" id="goMainLink" class="btn btn-small">검사 화면</a>
         <button type="button" id="dashLogoutBtn" class="btn btn-small">로그아웃</button>
     </div>
@@ -21,31 +21,31 @@
             <option value="30">최근 30일</option>
             <option value="custom">직접 입력</option>
         </select>
-        <input type="date" id="dateFrom" style="display: none;">
-        <input type="date" id="dateTo" style="display: none;">
+        <input type="date" id="dateFromInput" style="display: none;">
+        <input type="date" id="dateToInput" style="display: none;">
         <button type="button" id="searchBtn" class="btn btn-primary">조회</button>
         <p id="periodText" class="muted"></p>
     </div>
 
-    <p id="dashMessage" class="hint"></p>
+    <p id="dashMessageText" class="hint"></p>
 
     <div class="card-row">
-        <div class="card stat-card"><p>전체 검사</p><strong id="cardJobCount">-</strong></div>
-        <div class="card stat-card"><p>불량률</p><strong id="cardDefectRate">-</strong></div>
-        <div class="card stat-card"><p>실패율</p><strong id="cardFailureRate">-</strong></div>
-        <div class="card stat-card"><p>검출 이물 수</p><strong id="cardDetectionCount">-</strong></div>
+        <div class="card stat-card"><p>전체 검사</p><strong id="jobCountCard">-</strong></div>
+        <div class="card stat-card"><p>불량률</p><strong id="defectRateCard">-</strong></div>
+        <div class="card stat-card"><p>실패율</p><strong id="failureRateCard">-</strong></div>
+        <div class="card stat-card"><p>검출 이물 수</p><strong id="detectionCountCard">-</strong></div>
     </div>
 
     <div class="chart-row">
         <div class="card">
             <h3>일별 OK / NG</h3>
             <canvas id="dailyChart"></canvas>
-            <p id="dailyEmpty" class="muted" style="display: none;">이 기간에 검사 결과가 없습니다.</p>
+            <p id="dailyEmptyText" class="muted" style="display: none;">이 기간에 검사 결과가 없습니다.</p>
         </div>
         <div class="card">
             <h3>클래스별 검출 수</h3>
             <canvas id="classChart"></canvas>
-            <p id="classEmpty" class="muted" style="display: none;">이 기간에 검출된 이물이 없습니다.</p>
+            <p id="classEmptyText" class="muted" style="display: none;">이 기간에 검출된 이물이 없습니다.</p>
         </div>
     </div>
 </section>

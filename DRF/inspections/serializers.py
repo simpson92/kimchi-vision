@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from dashboard.serializers import DateRangeQuerySerializer
+from dashboard.serializers import DateRangeInputSerializer
 
 from .models import InferenceEvent, InspectionJob
 
@@ -9,7 +9,7 @@ from .models import InferenceEvent, InspectionJob
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
-class InferenceRequestSerializer(serializers.Serializer):
+class InspectionRunInputSerializer(serializers.Serializer):
     """
     AI 추론 요청 형식
 
@@ -29,10 +29,10 @@ class InferenceRequestSerializer(serializers.Serializer):
         return value
 
 
-class JobListQuerySerializer(DateRangeQuerySerializer):
+class JobListInputSerializer(DateRangeInputSerializer):
     """
     [I2] 검사 이력 목록 쿼리 검사
-    - date_from · date_to 검사(기본 최근 7일, 최대 366일)는 DateRangeQuerySerializer 를 물려받아 그대로 사용
+    - date_from · date_to 검사(기본 최근 7일, 최대 366일)는 DateRangeInputSerializer 를 물려받아 그대로 사용
     - 여기에는 목록에만 있는 필터만 추가
     """
 
@@ -42,7 +42,7 @@ class JobListQuerySerializer(DateRangeQuerySerializer):
     user = serializers.CharField(required=False)
 
 
-class JobListSerializer(serializers.ModelSerializer):
+class JobListOutputSerializer(serializers.ModelSerializer):
     """[I2] 검사 이력 목록 응답 1줄. 실패 · 진행 중이면 결과 값은 null"""
 
     job_id = serializers.IntegerField(source="id")
@@ -72,7 +72,7 @@ class JobListSerializer(serializers.ModelSerializer):
 # I3. 검사 상세 : 요청 → 결과 → 검출 박스 (3단 중첩)
 # ─────────────────────────────────────────────
 
-class DetectionSerializer(serializers.Serializer):
+class DetectionOutputSerializer(serializers.Serializer):
     """검출 박스 1개 — DB 는 x1 · y1 · x2 · y2 4칸, 응답은 bbox 리스트 1칸"""
 
     class_id = serializers.IntegerField()
@@ -85,7 +85,7 @@ class DetectionSerializer(serializers.Serializer):
         return [det.x1, det.y1, det.x2, det.y2]
 
 
-class InferenceResultSerializer(serializers.Serializer):
+class InspectionRunOutputSerializer(serializers.Serializer):
     """추론 결과 (InferenceEvent) + 그 안의 검출 박스들"""
 
     event_id = serializers.CharField()
@@ -98,7 +98,7 @@ class InferenceResultSerializer(serializers.Serializer):
     ai_model = serializers.SerializerMethodField()
     device = serializers.SerializerMethodField()
     # many=True : 박스가 여러 개 → 리스트로. 이름이 모델의 related_name("detections")과 같아서 자동으로 찾아감
-    detections = DetectionSerializer(many=True)
+    detections = DetectionOutputSerializer(many=True)
 
     def get_ai_model(self, event):
         return {"name": event.ai_model.name, "version": event.ai_model.version}
@@ -107,7 +107,7 @@ class InferenceResultSerializer(serializers.Serializer):
         return event.device.name if event.device else None
 
 
-class JobDetailSerializer(serializers.Serializer):
+class JobDetailOutputSerializer(serializers.Serializer):
     """
     [I3] 검사 상세
 
@@ -135,4 +135,4 @@ class JobDetailSerializer(serializers.Serializer):
         event = getattr(job, "event", None)       # 결과가 없으면 에러 대신 None
         if event is None:
             return None
-        return InferenceResultSerializer(event).data
+        return InspectionRunOutputSerializer(event).data

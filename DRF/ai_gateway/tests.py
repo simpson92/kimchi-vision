@@ -11,7 +11,7 @@ import requests
 from django.test import SimpleTestCase
 from PIL import Image
 
-from .services import AIServerError, analyze_image
+from .services import AIServerError, ai_server_predict
 
 # 실제 AI 서버(/predict) 가 돌려주는 모양
 AI_RESPONSE = {
@@ -27,7 +27,7 @@ AI_RESPONSE = {
 }
 
 
-def fake_response(json_data):
+def make_fake_response(json_data):
     """requests.post 가 돌려줄 가짜 응답 객체"""
     res = MagicMock()
     res.json.return_value = json_data
@@ -35,15 +35,15 @@ def fake_response(json_data):
     return res
 
 
-class AnalyzeImageTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 SimpleTestCase (더 빠름)
+class AiServerPredictTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 SimpleTestCase (더 빠름)
     def setUp(self):
         self.image = Image.new("RGB", (64, 48), "green")
 
     @patch("ai_gateway.services.requests.post")
     def test_정상_응답이면_필요한_값만_돌려줌(self, mock_post):
-        mock_post.return_value = fake_response(AI_RESPONSE)
+        mock_post.return_value = make_fake_response(AI_RESPONSE)
 
-        result = analyze_image(self.image)
+        result = ai_server_predict(self.image)
 
         self.assertEqual(result["model"]["version"], "exp001")
         self.assertEqual(result["detections"][0]["class_id"], 3)
@@ -56,12 +56,12 @@ class AnalyzeImageTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 Simp
     @patch("ai_gateway.services.requests.post", side_effect=requests.ConnectionError("서버 꺼짐"))
     def test_AI_서버가_꺼져_있으면_AIServerError(self, mock_post):
         with self.assertRaises(AIServerError):
-            analyze_image(self.image)
+            ai_server_predict(self.image)
 
     @patch("ai_gateway.services.requests.post")
     def test_예전_AI_서버_응답이면_재시작_안내(self, mock_post):
         old = {k: v for k, v in AI_RESPONSE.items() if k != "model"}   # model 정보가 없는 예전 응답
-        mock_post.return_value = fake_response(old)
+        mock_post.return_value = make_fake_response(old)
 
         with self.assertRaisesMessage(AIServerError, "재시작"):
-            analyze_image(self.image)
+            ai_server_predict(self.image)

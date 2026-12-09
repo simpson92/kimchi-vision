@@ -7,12 +7,12 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import LoginSerializer, SignupSerializer
+from .serializers import AuthLoginInputSerializer, AuthSignupInputSerializer
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-def signup_api(request):
+def auth_signup_api(request):
     """
     [회원가입] 피그마 ③
     POST /accounts/api/signup/
@@ -30,7 +30,7 @@ def signup_api(request):
     """
 
     # 1️⃣ 요청 검사
-    serializer = SignupSerializer(data=request.data)
+    serializer = AuthSignupInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
     # 2️⃣ 회원 생성
@@ -49,7 +49,7 @@ def signup_api(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-def login_api(request):
+def auth_login_api(request):
     """
     [로그인] 피그마 ④
     POST /accounts/api/login/
@@ -67,7 +67,7 @@ def login_api(request):
     """
 
     # 1️⃣ 요청 검사
-    serializer = LoginSerializer(data=request.data)
+    serializer = AuthLoginInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
     # 2️⃣ ID / PW 확인 (틀리면 None)
@@ -98,7 +98,7 @@ def login_api(request):
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
-def logout_api(request):
+def auth_logout_api(request):
     """
     [로그아웃]
     POST /accounts/api/logout/
@@ -124,7 +124,7 @@ def logout_api(request):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
-def me_api(request):
+def auth_me_api(request):
     """
     [로그인 상태 확인]
     GET /accounts/api/me/

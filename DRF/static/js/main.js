@@ -2,17 +2,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const imageInput = document.getElementById("imageInput");
     const fileBtn = document.getElementById("fileBtn");
     const inferBtn = document.getElementById("inferBtn");
-    const inferHint = document.getElementById("inferHint");
+    const inferHintText = document.getElementById("inferHintText");
 
-    const imagePreview = document.getElementById("imagePreview");
-    const imagePlaceholder = document.getElementById("imagePlaceholder");
-    const fileName = document.getElementById("fileName");
+    const imagePreviewImg = document.getElementById("imagePreviewImg");
+    const imagePlaceholderText = document.getElementById("imagePlaceholderText");
+    const fileNameText = document.getElementById("fileNameText");
     const resultBox = document.getElementById("resultBox");
 
     let isLoggedIn = false;
 
     // 0~1 값을 % 로 표시
-    function toPercent(value) {
+    function formatPercent(value) {
         return `${(Number(value || 0) * 100).toFixed(1)}%`;
     }
 
@@ -20,60 +20,66 @@ document.addEventListener("DOMContentLoaded", function () {
     // ② 버튼 켜고 끄기
     // - 로그인 했고, 이미지를 불러왔을 때만 사용 가능
     // ------------------------------
-    function updateInferButton() {
+    function updateInferBtn() {
         const hasImage = imageInput.files.length > 0;
         inferBtn.disabled = !(isLoggedIn && hasImage);
 
         if (!isLoggedIn) {
-            inferHint.textContent = "로그인 후 AI 추론을 사용할 수 있습니다.";
+            inferHintText.textContent = "로그인 후 AI 추론을 사용할 수 있습니다.";
         } else if (!hasImage) {
-            inferHint.textContent = "파일 불러오기로 이미지를 먼저 선택해주세요.";
+            inferHintText.textContent = "파일 불러오기로 이미지를 먼저 선택해주세요.";
         } else {
-            inferHint.textContent = "";
+            inferHintText.textContent = "";
         }
     }
 
     // auth.js 에서 로그인 상태가 바뀌면 받음
-    document.addEventListener("auth:changed", function (e) {
+    function handleAuthChanged(e) {
         isLoggedIn = e.detail.isAuthenticated;
-        updateInferButton();
-    });
+        updateInferBtn();
+    }
+
+    document.addEventListener("auth:changed", handleAuthChanged);
 
     // ------------------------------
     // ⑤ 파일 불러오기 → 숨겨둔 파일 선택창 열기
     // ------------------------------
-    fileBtn.addEventListener("click", function () {
+    function handleFileBtnClick() {
         imageInput.click();
-    });
+    }
+
+    fileBtn.addEventListener("click", handleFileBtnClick);
 
     // ------------------------------
     // ① 자리에 미리보기
     // ------------------------------
-    imageInput.addEventListener("change", function () {
+    function handleImageInputChange() {
         const file = imageInput.files[0];
 
         if (!file) {
-            imagePreview.style.display = "none";
-            imagePlaceholder.style.display = "block";
-            fileName.textContent = "";
-            updateInferButton();
+            imagePreviewImg.style.display = "none";
+            imagePlaceholderText.style.display = "block";
+            fileNameText.textContent = "";
+            updateInferBtn();
             return;
         }
 
         const reader = new FileReader();
         reader.onload = function (event) {
-            imagePreview.src = event.target.result;
-            imagePreview.style.display = "block";
-            imagePlaceholder.style.display = "none";
+            imagePreviewImg.src = event.target.result;
+            imagePreviewImg.style.display = "block";
+            imagePlaceholderText.style.display = "none";
         };
         reader.readAsDataURL(file);
 
-        fileName.textContent = file.name;
+        fileNameText.textContent = file.name;
 
         // 새 이미지를 불러오면 이전 결과는 지움
-        showMessage("AI 추론 버튼을 눌러주세요.");
-        updateInferButton();
-    });
+        renderMessage("AI 추론 버튼을 눌러주세요.");
+        updateInferBtn();
+    }
+
+    imageInput.addEventListener("change", handleImageInputChange);
 
     // ------------------------------
     // 결과 표시
@@ -82,7 +88,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // ------------------------------
 
     // <p> 한 줄 만들기 (className 이 있으면 붙임)
-    function makeLine(text, className = "") {
+    function createLineElement(text, className = "") {
         const p = document.createElement("p");
         p.textContent = text;
         if (className) p.className = className;
@@ -90,7 +96,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // <p><strong>라벨</strong> 값</p>
-    function makeLabelLine(label, value) {
+    function createLabelLineElement(label, value) {
         const p = document.createElement("p");
         const strong = document.createElement("strong");
         strong.textContent = label;
@@ -99,11 +105,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // 결과 칸에 안내 문구 한 줄만 보이기
-    function showMessage(text, className = "muted") {
-        resultBox.replaceChildren(makeLine(text, className));
+    function renderMessage(text, className = "muted") {
+        resultBox.replaceChildren(createLineElement(text, className));
     }
 
-    function renderResult(data) {
+    function renderInspectionResult(data) {
         const detections = data.detections || [];
 
         const badge = document.createElement("span");
@@ -114,8 +120,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const lines = [
             badgeLine,
-            makeLabelLine("신뢰도:", toPercent(data.confidence)),
-            makeLabelLine("검출 수:", `${detections.length}개`),
+            createLabelLineElement("신뢰도:", formatPercent(data.confidence)),
+            createLabelLineElement("검출 수:", `${detections.length}개`),
         ];
 
         if (detections.length > 0) {
@@ -123,15 +129,15 @@ document.addEventListener("DOMContentLoaded", function () {
             list.className = "detection-list";
             for (const d of detections) {
                 const li = document.createElement("li");
-                li.textContent = `${d.label || "-"} (${toPercent(d.confidence)})`;
+                li.textContent = `${d.label || "-"} (${formatPercent(d.confidence)})`;
                 list.append(li);
             }
             lines.push(list);
         }
 
         lines.push(
-            makeLine(`파일: ${data.file_name} (${data.width} × ${data.height})`, "muted"),
-            makeLine(`모델: ${data.model_name} · 분석 시간 ${data.inference_ms} ms`, "muted"),
+            createLineElement(`파일: ${data.file_name} (${data.width} × ${data.height})`, "muted"),
+            createLineElement(`모델: ${data.model_name} · 분석 시간 ${data.inference_ms} ms`, "muted"),
         );
 
         resultBox.replaceChildren(...lines);
@@ -139,9 +145,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // ------------------------------
     // ② AI 추론
-    // POST /inspections/api/inference/
+    // POST /inspections/api/jobs/
     // ------------------------------
-    inferBtn.addEventListener("click", async function () {
+    async function handleInferBtnClick() {
         const file = imageInput.files[0];
 
         if (!file) {
@@ -151,7 +157,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         inferBtn.disabled = true;
         inferBtn.textContent = "추론 중...";
-        showMessage("AI 추론 중입니다...");
+        renderMessage("AI 추론 중입니다...");
 
         try {
             const formData = new FormData();
@@ -159,15 +165,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // FormData 를 보내면 axios 가 multipart/form-data
             // 추론만 20초 : Django 가 AI 서버를 15초 기다리므로(settings.AI_SERVER_TIMEOUT) 그보다 길게
-            const response = await api.post("/inspections/api/inference/", formData, { timeout: 20000 });
+            const response = await api.post("/inspections/api/jobs/", formData, { timeout: 20000 });
 
-            renderResult(response.data);
+            renderInspectionResult(response.data);
         } catch (error) {
             console.error("AI 추론 실패:", error.response?.data || error);
-            showMessage("추론 실패: " + getErrorMessage(error), "error-text");
+            renderMessage("추론 실패: " + getErrorMessage(error), "error-text");
         } finally {
             inferBtn.textContent = "AI 추론";
-            updateInferButton();
+            updateInferBtn();
         }
-    });
+    }
+
+    inferBtn.addEventListener("click", handleInferBtnClick);
 });

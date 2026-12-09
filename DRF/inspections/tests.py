@@ -2,7 +2,7 @@
 inspections 테스트 : 모델 제약조건 · 삭제 규칙 · 추론 API(저장 흐름)
 
 실행 : python manage.py test inspections
-- AI 서버는 켜지 않습니다. analyze_image 를 가짜(mock)로 바꿔서 원하는 결과를 돌려주게 합니다.
+- AI 서버는 켜지 않습니다. ai_server_predict 를 가짜(mock)로 바꿔서 원하는 결과를 돌려주게 합니다.
 - 업로드 이미지는 임시 폴더에 저장했다가 테스트가 끝나면 지웁니다. (진짜 media/ 를 더럽히지 않음)
 """
 
@@ -99,7 +99,7 @@ class ModelConstraintTests(TestCase):
         self.assertTrue(event.event_id.startswith("evt_"))
 
 
-class DeleteRuleTests(TestCase):
+class ModelDeleteRuleTests(TestCase):
     """on_delete 규칙 : 회원 SET_NULL / 모델 · 장치 PROTECT / 요청 → 결과 CASCADE"""
 
     def setUp(self):
@@ -139,8 +139,8 @@ class DeleteRuleTests(TestCase):
 # ─────────────────────────────────────────────
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
-class InferenceApiTests(APITestCase):
-    url = "/inspections/api/inference/"
+class InspectionRunApiTests(APITestCase):
+    url = "/inspections/api/jobs/"
 
     @classmethod
     def tearDownClass(cls):
@@ -160,7 +160,7 @@ class InferenceApiTests(APITestCase):
         self.assertEqual(res.status_code, 401)
         self.assertEqual(InspectionJob.objects.count(), 0)
 
-    @patch("inspections.services.analyze_image", return_value=DEFECT_RESULT)
+    @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)
     def test_이물이_있으면_NG_로_전부_저장(self, mock_ai):
         res = self.post_image("김치 사진.jpg")
 
@@ -200,7 +200,7 @@ class InferenceApiTests(APITestCase):
         mart = InspectionMart.objects.get(date=event.recorded_at.astimezone().date())
         self.assertEqual((mart.ng_count, mart.total_count), (1, 1))
 
-    @patch("inspections.services.analyze_image", return_value=CLEAN_RESULT)
+    @patch("inspections.services.ai_server_predict", return_value=CLEAN_RESULT)
     def test_이물이_없으면_OK_이고_확신도는_NULL(self, mock_ai):
         res = self.post_image()
 
@@ -209,7 +209,7 @@ class InferenceApiTests(APITestCase):
         self.assertEqual(event.detection_count, 0)
         self.assertIsNone(event.confidence)
 
-    @patch("inspections.services.analyze_image", return_value=DEFECT_RESULT)
+    @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)
     def test_여러_번_검사해도_장치와_모델은_1줄씩(self, mock_ai):
         self.post_image()
         self.post_image()
@@ -217,7 +217,7 @@ class InferenceApiTests(APITestCase):
         self.assertEqual(Device.objects.count(), 1)
         self.assertEqual(AIModel.objects.count(), 1)
 
-    @patch("inspections.services.analyze_image", side_effect=AIServerError("connection refused"))
+    @patch("inspections.services.ai_server_predict", side_effect=AIServerError("connection refused"))
     def test_AI_서버_실패하면_503_이고_요청은_FAILED_로_남음(self, mock_ai):
         res = self.post_image()
 
@@ -229,7 +229,7 @@ class InferenceApiTests(APITestCase):
         self.assertEqual(InferenceEvent.objects.count(), 0)   # 실패한 요청에는 결과 없음
 
     @patch("dashboard.services.LakehouseRaw.objects.create", side_effect=RuntimeError("디스크 가득"))
-    @patch("inspections.services.analyze_image", return_value=DEFECT_RESULT)
+    @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)
     def test_저장_중_실패하면_결과는_전부_취소되고_요청만_FAILED(self, mock_ai, mock_raw):
         # assertLogs : 에러 로그가 남는지 확인 + 테스트 화면에 긴 에러가 찍히지 않게 받아냄
         with self.assertLogs("inspections.services", level="ERROR"):

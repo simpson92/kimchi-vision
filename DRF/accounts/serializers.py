@@ -5,7 +5,7 @@ from rest_framework import serializers
 User = get_user_model()
 
 
-class SignupSerializer(serializers.Serializer):
+class AuthSignupInputSerializer(serializers.Serializer):
     """
     회원가입용 Serializer
 
@@ -42,7 +42,7 @@ class SignupSerializer(serializers.Serializer):
         )
 
 
-class LoginSerializer(serializers.Serializer):
+class AuthLoginInputSerializer(serializers.Serializer):
     """
     로그인용 Serializer
     - ID / PW 가 들어왔는지만 검사
