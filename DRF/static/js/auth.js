@@ -119,5 +119,8 @@ document.addEventListener("DOMContentLoaded", function () {
     logoutBtn.addEventListener("click", handleLogoutBtnClick);
     document.addEventListener("auth:expired", handleAuthExpired);
 
+    // 로그인 후 상단 바에 세션 남은 시간 표시 (토큰이 없으면 빈칸)
+    startSessionTimer(document.getElementById("sessionTimerText"));
+
     loadAuthState();
 });

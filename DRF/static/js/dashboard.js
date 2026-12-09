@@ -251,5 +251,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     document.addEventListener("auth:expired", handleAuthExpired);
 
+    // 상단 바에 세션 남은 시간 표시
+    startSessionTimer(document.getElementById("dashSessionTimerText"));
+
     loadAdminCheck();
 });
