@@ -8,7 +8,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 
-from ai_gateway.services import AIServerError, analyze_image, load_image
+from ai_gateway.services import AIServerError, ai_server_predict, upload_open
 from dashboard.services import refresh_mart_for, save_lakehouse_raw
 
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
@@ -130,8 +130,8 @@ def run_inspection(user, image_file):
 
     # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
     try:
-        image = load_image(image_file)
-        result = analyze_image(image)
+        image = upload_open(image_file)
+        result = ai_server_predict(image)
     except AIServerError as error:
         mark_failed(job, f"AI 서버 오류: {error}", start)
         raise InspectionError(job, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.", 503) from error

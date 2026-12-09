@@ -16,7 +16,7 @@ from .config import (
 
 
 @lru_cache(maxsize=1)
-def get_model():
+def ai_model_get():
     """
     [모델 로드]
     - 처음 한 번만 파일에서 읽고, 이후에는 메모리에 있는 모델을 그대로 사용
@@ -28,7 +28,7 @@ def get_model():
     return YOLO(str(MODEL_PATH))
 
 
-def predict(image):
+def ai_model_predict(image):
     """
     [이물 검출]
     입력 : Pillow 이미지 (RGB)
@@ -45,7 +45,7 @@ def predict(image):
     }
     - bbox 는 원본 이미지 기준 픽셀 좌표
     """
-    model = get_model()
+    model = ai_model_get()
 
     start = time.perf_counter()
     result = model.predict(image, imgsz=IMGSZ, conf=CONF, verbose=False)[0]
