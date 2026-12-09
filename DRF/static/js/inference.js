@@ -139,7 +139,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // ------------------------------
     // ② AI 추론
-    // POST /inspections/api/inference/
+    // POST /inspections/api/jobs/
     // ------------------------------
     inferBtn.addEventListener("click", async function () {
         const file = imageInput.files[0];
@@ -159,7 +159,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             // FormData 를 보내면 axios 가 multipart/form-data
             // 추론만 20초 : Django 가 AI 서버를 15초 기다리므로(settings.AI_SERVER_TIMEOUT) 그보다 길게
-            const response = await api.post("/inspections/api/inference/", formData, { timeout: 20000 });
+            const response = await api.post("/inspections/api/jobs/", formData, { timeout: 20000 });
 
             renderResult(response.data);
         } catch (error) {

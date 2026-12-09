@@ -99,7 +99,7 @@ class ModelConstraintTests(TestCase):
         self.assertTrue(event.event_id.startswith("evt_"))
 
 
-class DeleteRuleTests(TestCase):
+class ModelDeleteRuleTests(TestCase):
     """on_delete 규칙 : 회원 SET_NULL / 모델 · 장치 PROTECT / 요청 → 결과 CASCADE"""
 
     def setUp(self):
@@ -139,8 +139,8 @@ class DeleteRuleTests(TestCase):
 # ─────────────────────────────────────────────
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
-class InferenceApiTests(APITestCase):
-    url = "/inspections/api/inference/"
+class InspectionRunApiTests(APITestCase):
+    url = "/inspections/api/jobs/"
 
     @classmethod
     def tearDownClass(cls):

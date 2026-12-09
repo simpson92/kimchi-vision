@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 # 웹에서 올린 이미지는 모두 이 장치 1대에서 온 것으로 기록합니다.
 WEB_UPLOAD_DEVICE_NAME = "web-upload"
 
-# 판정 규칙 버전 : 아래 decide() 의 규칙을 바꾸면 이 값도 올립니다. (v1 → v2)
+# 판정 규칙 버전 : 아래 inspection_decide() 의 규칙을 바꾸면 이 값도 올립니다. (v1 → v2)
 RULE_VERSION = "v1"
 
 
@@ -40,7 +40,7 @@ class InspectionError(Exception):
 # 작은 도우미 함수들
 # ─────────────────────────────────────────────
 
-def save_upload(image_file):
+def upload_create(image_file):
     """
     [업로드 이미지 저장]
     - media/uploads/연/월/일/랜덤이름.jpg 로 저장 (원래 파일명은 InferenceEvent.file_name 에 따로 기록)
@@ -59,7 +59,7 @@ def save_upload(image_file):
     return saved_path, sha256
 
 
-def get_web_upload_device():
+def device_get_web_upload():
     """웹 업로드 장치를 가져오고, 없으면 처음 한 번 만들어 둠"""
     device, _ = Device.objects.get_or_create(
         name=WEB_UPLOAD_DEVICE_NAME,
@@ -68,7 +68,7 @@ def get_web_upload_device():
     return device
 
 
-def get_or_register_ai_model(model_info):
+def ai_model_get_or_create(model_info):
     """
     [AI 모델 기록]
     - AI 서버가 알려준 name + version 으로 찾고, 처음 보는 버전이면 새로 등록
@@ -86,7 +86,7 @@ def get_or_register_ai_model(model_info):
     return ai_model
 
 
-def decide(result):
+def inspection_decide(result):
     """
     [판정 규칙 v1]
     - 이물(is_defect)이 하나라도 있으면 NG, 없으면 OK
@@ -95,15 +95,15 @@ def decide(result):
     return InferenceEvent.Decision.NG if result["is_defect"] else InferenceEvent.Decision.OK
 
 
-def elapsed_ms(start):
+def to_elapsed_ms(start):
     return int((time.perf_counter() - start) * 1000)
 
 
-def mark_failed(job, message, start):
+def job_mark_failed(job, message, start):
     """요청을 실패로 기록 (어디서 실패했는지 error_msg 에 남김)"""
     job.status = InspectionJob.Status.FAILED
     job.error_msg = message
-    job.duration_ms = elapsed_ms(start)
+    job.duration_ms = to_elapsed_ms(start)
     job.save(update_fields=["status", "error_msg", "duration_ms"])
 
 
@@ -111,7 +111,7 @@ def mark_failed(job, message, start):
 # 검사 1회 전체 흐름
 # ─────────────────────────────────────────────
 
-def run_inspection(user, image_file):
+def inspection_run(user, image_file):
     """
     [검사 실행] 이미지 1장 → 검사 기록 저장까지
 
@@ -125,7 +125,7 @@ def run_inspection(user, image_file):
     start = time.perf_counter()
 
     # 1️⃣ 요청부터 기록 : AI 가 실패해도 "요청이 들어왔었다"는 사실은 남아야 함
-    img_path, sha256 = save_upload(image_file)
+    img_path, sha256 = upload_create(image_file)
     job = InspectionJob.objects.create(user=user, img_path=img_path)
 
     # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
@@ -133,21 +133,21 @@ def run_inspection(user, image_file):
         image = upload_open(image_file)
         result = ai_server_predict(image)
     except AIServerError as error:
-        mark_failed(job, f"AI 서버 오류: {error}", start)
+        job_mark_failed(job, f"AI 서버 오류: {error}", start)
         raise InspectionError(job, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.", 503) from error
 
     # 3️⃣ 결과 저장 : 하나라도 실패하면 전부 취소(rollback) → 반쪽짜리 기록이 남지 않음
     try:
         with transaction.atomic():
-            ai_model = get_or_register_ai_model(result["model"])
-            device = get_web_upload_device()
+            ai_model = ai_model_get_or_create(result["model"])
+            device = device_get_web_upload()
 
             detections = result["detections"]
             event = InferenceEvent.objects.create(
                 job=job,
                 ai_model=ai_model,
                 device=device,
-                decision=decide(result),
+                decision=inspection_decide(result),
                 file_name=image_file.name[:255],
                 detection_count=len(detections),
                 # 박스가 없으면 "최고 확신도"가 없으므로 NULL (AI 서버는 0.0 을 줌)
@@ -178,12 +178,12 @@ def run_inspection(user, image_file):
 
             job.ai_model = ai_model
             job.status = InspectionJob.Status.SUCCESS
-            job.duration_ms = elapsed_ms(start)
+            job.duration_ms = to_elapsed_ms(start)
             job.save(update_fields=["ai_model", "status", "duration_ms"])
     except Exception as error:
         # 트랜잭션 안의 저장은 모두 취소됨 → Job 만 FAILED 로 남김
         logger.exception("검사 결과 저장 실패 (job=%s)", job.pk)
-        mark_failed(job, f"결과 저장 오류: {error}", start)
+        job_mark_failed(job, f"결과 저장 오류: {error}", start)
         raise InspectionError(job, "검사 결과를 저장하지 못했습니다.", 500) from error
 
     # 4️⃣ 오늘 마트 갱신 (실패해도 검사 자체는 성공이므로 로그만 남김)
