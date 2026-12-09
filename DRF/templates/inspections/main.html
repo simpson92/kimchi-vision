@@ -28,6 +28,8 @@
         <p id="sessionTimerText" class="session-timer"></p>
         <!-- 공통 상단 메뉴 : SCR-02 내 검사 이력으로 이동 (로그인 후에만 보임) -->
         <a href="/history/" id="historyLink" class="btn btn-small">내 이력</a>
+        <!-- 공통 상단 메뉴 : SCR-03 대시보드 (관리자 is_staff 에게만 보임, auth.js 가 켬) -->
+        <a href="/dashboard/" id="dashboardLink" class="btn btn-small" style="display: none;">대시보드</a>
         <button type="button" id="logoutBtn" class="btn btn-small">로그아웃</button>
     </div>
 </header>
