@@ -106,6 +106,13 @@ button {
     vertical-align: middle;
 }
 
+/* 세션 남은 시간 : 이름 옆에 작은 회색 글씨 */
+.topbar .session-timer {
+    color: #666;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;   /* 숫자 폭을 같게 → 1초마다 글자가 흔들리지 않음 */
+}
+
 .topbar .btn {
     flex: none;
     width: auto;
