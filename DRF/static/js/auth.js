@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", function () {
-    const usernameInput = document.getElementById("username");
-    const passwordInput = document.getElementById("password");
+    const usernameInput = document.getElementById("usernameInput");
+    const passwordInput = document.getElementById("passwordInput");
 
     const signupBtn = document.getElementById("signupBtn");
     const loginBtn = document.getElementById("loginBtn");
@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const loginBox = document.getElementById("loginBox");
     const userBox = document.getElementById("userBox");
-    const userName = document.getElementById("userName");
+    const userNameText = document.getElementById("userNameText");
 
     // ------------------------------
     // 로그인 상태에 따라 화면 바꾸기
@@ -17,19 +17,19 @@ document.addEventListener("DOMContentLoaded", function () {
         if (isAuthenticated) {
             loginBox.style.display = "none";
             userBox.style.display = "block";
-            userName.textContent = username;
+            userNameText.textContent = username;
         } else {
             loginBox.style.display = "block";
             userBox.style.display = "none";
-            userName.textContent = "";
+            userNameText.textContent = "";
         }
 
-        // inference.js 에 알림 → ② 버튼 켜고 끄기
-        notifyAuthChanged(isAuthenticated, username);
+        // main.js 에 알림 → ② 버튼 켜고 끄기
+        emitAuthChanged(isAuthenticated, username);
     }
 
     // ID / PW 입력값 가져오기 (비어 있으면 null)
-    function getIdPw() {
+    function getLoginInput() {
         const username = usernameInput.value.trim();
         const password = passwordInput.value;
 
@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // 화면 처음 열릴 때 로그인 상태 확인
     // GET /accounts/api/me/
     // ------------------------------
-    async function checkLogin() {
+    async function loadAuthState() {
         try {
             const response = await api.get("/accounts/api/me/");
             renderAuth(response.data.is_authenticated, response.data.username);
@@ -58,8 +58,8 @@ document.addEventListener("DOMContentLoaded", function () {
     // ③ 회원가입
     // POST /accounts/api/signup/
     // ------------------------------
-    signupBtn.addEventListener("click", async function () {
-        const payload = getIdPw();
+    async function handleSignupBtnClick() {
+        const payload = getLoginInput();
         if (!payload) return;
 
         try {
@@ -69,49 +69,55 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error("회원가입 실패:", error.response?.data || error);
             alert("회원가입 실패: " + getErrorMessage(error));
         }
-    });
+    }
+
+    signupBtn.addEventListener("click", handleSignupBtnClick);
 
     // ------------------------------
     // ④ 로그인
     // POST /accounts/api/token/
     // ------------------------------
-    async function doLogin() {
-        const payload = getIdPw();
+    async function handleLoginSubmit() {
+        const payload = getLoginInput();
         if (!payload) return;
 
         try {
             const response = await api.post("/accounts/api/token/", payload);
             saveTokens(response.data.access, response.data.refresh);
             passwordInput.value = "";
-            await checkLogin();
+            await loadAuthState();
         } catch (error) {
             console.error("로그인 실패:", error.response?.data || error);
             alert("로그인 실패: " + getErrorMessage(error));
         }
     }
 
-    loginBtn.addEventListener("click", doLogin);
-
     // PW 입력칸에서 Enter 키 → 로그인
-    passwordInput.addEventListener("keydown", function (e) {
+    function handlePasswordInputKeydown(e) {
         if (e.key === "Enter") {
-            doLogin();
+            handleLoginSubmit();
         }
-    });
+    }
+
+    loginBtn.addEventListener("click", handleLoginSubmit);
+    passwordInput.addEventListener("keydown", handlePasswordInputKeydown);
 
     // ------------------------------
     // 로그아웃
     // POST /accounts/api/logout/
     // ------------------------------
-    logoutBtn.addEventListener("click", async function () {
-        await logout();
+    async function handleLogoutBtnClick() {
+        await fetchAuthLogout();
         renderAuth(false);
-    });
+    }
 
-    document.addEventListener("auth:expired", function () {
+    function handleAuthExpired() {
         renderAuth(false);
         alert("로그인이 만료되었습니다. 다시 로그인해주세요.");
-    });
+    }
 
-    checkLogin();
+    logoutBtn.addEventListener("click", handleLogoutBtnClick);
+    document.addEventListener("auth:expired", handleAuthExpired);
+
+    loadAuthState();
 });
