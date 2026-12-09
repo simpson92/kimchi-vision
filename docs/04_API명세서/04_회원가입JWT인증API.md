@@ -14,7 +14,7 @@
 
 ## API 목록
 
-| ID | 기능 | Method | URL | 요청 | 성공 | 실패 |
+| API ID | 기능 | Method | URL | 요청 | 성공 | 실패 |
 | --- | --- | --- | --- | --- | --- | --- |
 | A1 | 회원가입 | POST | `/accounts/api/signup/` | `username`, `password` | 201 `{id, username, message}` | 400 중복 아이디 · 4자 미만 |
 | A2 | 로그인 (세션) | POST | `/accounts/api/login/` | `username`, `password` | 200 `{id, username, message}` + `sessionid` 쿠키 | 400 아이디 · 비밀번호 틀림 |
@@ -27,7 +27,7 @@
 
 ## A1 · A2 · A3
 
-| ID | 요청 | 성공 응답 | 실패 |
+| API ID | 요청 | 성공 응답 | 실패 |
 | --- | --- | --- | --- |
 | A1 | `{"username": "kimchi01", "password": "pw1234"}` | 201 `{"id": 3, "username": "kimchi01", "message": "회원가입이 완료되었습니다."}` | 400 아이디 중복 · 비밀번호 4자 미만 |
 | A2 | `{"username": "kimchi01", "password": "pw1234"}` | 200 `{"id": 3, "username": "kimchi01", "message": "로그인 되었습니다."}` + `sessionid` 쿠키 | 400 아이디 · 비밀번호 불일치 |
@@ -48,7 +48,7 @@
 
 ## A5 · A6. JWT 토큰 발급 · 갱신 (SimpleJWT)
 
-| ID | 요청 | 성공 응답 | 실패 |
+| API ID | 요청 | 성공 응답 | 실패 |
 | --- | --- | --- | --- |
 | A5 | `{"username": "kimchi01", "password": "pw1234"}` | 200 `{"access": "eyJ...", "refresh": "eyJ..."}` | 401 아이디 · 비밀번호 불일치 |
 | A6 | `{"refresh": "eyJ..."}` | 200 `{"access": "eyJ..."}` | 401 만료 · 잘못됨 · 블랙리스트된 Refresh |

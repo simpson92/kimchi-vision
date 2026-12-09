@@ -52,11 +52,11 @@ def job_list_create_api(request):
 
 def job_create(request):
     """
-    [I1] 검사 실행 (AI 추론 + 저장) 피그마 ②
+    [I1] 검사 실행 (AI 추론 + 저장) SCR-01 M2
     POST /inspections/api/jobs/
 
     - 로그인 후 사용 가능
-    - image : ⑤ 파일 불러오기로 선택한 이미지
+    - image : M5 파일 불러오기로 선택한 이미지
     - 실제 추론은 FastAPI AI 서버(AI/, :8001)가 담당 → ai_gateway 를 통해 호출
     - 결과는 DB 에 저장됩니다 : InspectionJob → InferenceEvent → DetectionResult · LakehouseRaw
       (흐름은 inspections/services.py 의 inspection_run 참고)
