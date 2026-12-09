@@ -9,15 +9,15 @@
 <!-- (변경) 로그인 영역을 오른쪽 위 한 줄로 옮김. ID · class · style 은 원본 그대로 -->
 <header class="topbar">
 
-    <!-- ③ ④ 로그인 전 : ID / PW 입력 -->
+    <!-- M3 · M4 로그인 전 : ID / PW 입력 -->
     <div id="loginBox" class="auth-box">
         <input type="text" id="usernameInput" placeholder="ID" autocomplete="username">
         <input type="password" id="passwordInput" placeholder="PW" autocomplete="current-password">
 
         <div class="button-row">
-            <!-- ③ 회원가입 -->
+            <!-- M3 회원가입 -->
             <button type="button" id="signupBtn" class="btn btn-small">회원가입</button>
-            <!-- ④ 로그인 -->
+            <!-- M4 로그인 -->
             <button type="button" id="loginBtn" class="btn btn-small btn-primary">로그인</button>
         </div>
     </div>
@@ -34,7 +34,7 @@
     <!-- ==================== 왼쪽 : 이미지 + 버튼 ==================== -->
     <div class="left-area card">
 
-        <!-- ① 컨베이어 벨트 사진이 들어오는 자리 -->
+        <!-- M1 컨베이어 벨트 사진이 들어오는 자리 -->
         <div class="image-box" id="imageBox">
             <p id="imagePlaceholderText" class="muted">이미지를 불러와 주세요</p>
             <img id="imagePreviewImg" class="image-preview" alt="입력 이미지" style="display: none;">
@@ -43,11 +43,11 @@
 
         <!-- (변경) 버튼 줄을 이미지 바로 아래 오른쪽 정렬로 -->
         <div class="button-row toolbar">
-            <!-- ⑤ 파일 불러오기 (실제 파일 선택창은 숨겨두고 버튼으로 엶) -->
+            <!-- M5 파일 불러오기 (실제 파일 선택창은 숨겨두고 버튼으로 엶) -->
             <input type="file" id="imageInput" accept="image/*" hidden>
             <button type="button" id="fileBtn" class="btn">파일 불러오기</button>
 
-            <!-- ② AI 추론 버튼 (로그인 전에는 비활성) -->
+            <!-- M2 AI 추론 버튼 (로그인 전에는 비활성) -->
             <button type="button" id="inferBtn" class="btn btn-primary" disabled>AI 추론</button>
         </div>
         <p id="inferHintText" class="hint">로그인 후 AI 추론을 사용할 수 있습니다.</p>

@@ -9,7 +9,7 @@ class AuthSignupInputSerializer(serializers.Serializer):
     """
     회원가입용 Serializer
 
-    - 피그마 ③ : ID / PW 만 받음
+    - SCR-01 M3 : ID / PW 만 받음
     - ID 중복 검사
     - create_user()를 사용해서 비밀번호를 해시(암호화) 저장
     """
