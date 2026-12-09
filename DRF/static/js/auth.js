@@ -9,11 +9,12 @@ document.addEventListener("DOMContentLoaded", function () {
     const loginBox = document.getElementById("loginBox");
     const userBox = document.getElementById("userBox");
     const userNameText = document.getElementById("userNameText");
+    const dashboardLink = document.getElementById("dashboardLink");
 
     // ------------------------------
     // 로그인 상태에 따라 화면 바꾸기
     // ------------------------------
-    function renderAuth(isAuthenticated, username = "") {
+    function renderAuth(isAuthenticated, username = "", isStaff = false) {
         if (isAuthenticated) {
             loginBox.style.display = "none";
             userBox.style.display = "block";
@@ -23,6 +24,10 @@ document.addEventListener("DOMContentLoaded", function () {
             userBox.style.display = "none";
             userNameText.textContent = "";
         }
+
+        // 공통 상단 메뉴 [대시보드] : 관리자(is_staff)에게만 보임
+        // (버튼을 숨기는 건 화면 편의일 뿐, 실제로 막는 건 서버의 IsAdminUser)
+        dashboardLink.style.display = isAuthenticated && isStaff ? "inline-flex" : "none";
 
         // main.js 에 알림 → M2 버튼 켜고 끄기
         emitAuthChanged(isAuthenticated, username);
@@ -47,7 +52,7 @@ document.addEventListener("DOMContentLoaded", function () {
     async function loadAuthState() {
         try {
             const response = await api.get("/accounts/api/me/");
-            renderAuth(response.data.is_authenticated, response.data.username);
+            renderAuth(response.data.is_authenticated, response.data.username, response.data.is_staff);
         } catch (error) {
             console.error("로그인 상태 확인 실패:", error.response?.data || error);
             renderAuth(false);
