@@ -12,7 +12,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from dashboard.services import kst_range
+from dashboard.services import to_kst_range
 from .models import InspectionJob
 from .serializers import (
     InspectionRunInputSerializer,
@@ -190,7 +190,7 @@ def job_list(request):
     elif "scope" not in q:
         jobs = jobs.filter(user=request.user, is_hidden=False)
 
-    start, end = kst_range(q["date_from"], q["date_to"])
+    start, end = to_kst_range(q["date_from"], q["date_to"])
     jobs = jobs.filter(requested_at__gte=start, requested_at__lt=end)
 
     if "status" in q:
