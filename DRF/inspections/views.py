@@ -35,6 +35,19 @@ def main_page(request):
     return render(request, "inspections/main.html")
 
 
+@ensure_csrf_cookie
+def history_page(request):
+    """
+    [SCR-02 내 검사 이력 화면]
+    GET /history/
+
+    - 토큰이 브라우저(localStorage)에 있어서, 서버는 HTML 을 줄 때 누가 왔는지 모름
+      → HTML 은 그대로 주고, history.js 가 A4(/accounts/api/me/)로 로그인 확인 후 아니면 / 로 보냄
+    - 실제 데이터는 I2 · I3 · I4 · I5 의 IsAuthenticated 가 막음 (대시보드와 같은 방식)
+    """
+    return render(request, "inspections/history.html")
+
+
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
