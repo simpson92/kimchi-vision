@@ -14,7 +14,7 @@ from .serializers import AuthLoginInputSerializer, AuthSignupInputSerializer
 @permission_classes([AllowAny])
 def auth_signup_api(request):
     """
-    [회원가입] 피그마 ③
+    [회원가입] SCR-01 M3
     POST /accounts/api/signup/
 
     요청 예시:
@@ -51,7 +51,7 @@ def auth_signup_api(request):
 @permission_classes([AllowAny])
 def auth_login_api(request):
     """
-    [로그인] 피그마 ④
+    [로그인] SCR-01 M4
     POST /accounts/api/login/
 
     요청 예시:

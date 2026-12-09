@@ -4,7 +4,7 @@
 
 JWT 는 **인증(누구인지)** 만 바꿉니다. **권한(무엇을 해도 되는지)** 은 기존 그대로이므로 각 앱 `views.py` 의 권한 코드는 바꾸지 않습니다.
 
-| ID | 기능 | 적용 권한 | 추가 조건 | 위치 |
+| API ID | 기능 | 적용 권한 | 추가 조건 | 위치 |
 | --- | --- | --- | --- | --- |
 | A1 | 회원가입 | AllowAny | - | `accounts/views.py` |
 | A2 | 로그인 (세션) | AllowAny | - | `accounts/views.py` |
@@ -17,7 +17,7 @@ JWT 는 **인증(누구인지)** 만 바꿉니다. **권한(무엇을 해도 되
 | I3 | 검사 상세 | IsAuthenticated | 본인 또는 관리자. 남의 것 · 숨긴 것은 404 | `inspections/views.py` |
 | I4 | 검사 이미지 | IsAuthenticated | I3 과 같음 | `inspections/views.py` |
 | I5 | 검사 기록 숨김 | IsAuthenticated | 본인만 | `inspections/views.py` |
-| S1 ~ S3 | 대시보드 | IsAdminUser | - | `dashboard/views.py` |
+| S1 ~ S3 | 관리자 통계 | IsAdminUser | - | `dashboard/views.py` |
 
 ---
 

@@ -24,7 +24,7 @@ document.addEventListener("DOMContentLoaded", function () {
             userNameText.textContent = "";
         }
 
-        // main.js 에 알림 → ② 버튼 켜고 끄기
+        // main.js 에 알림 → M2 버튼 켜고 끄기
         emitAuthChanged(isAuthenticated, username);
     }
 
@@ -55,7 +55,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // ------------------------------
-    // ③ 회원가입
+    // M3 회원가입
     // POST /accounts/api/signup/
     // ------------------------------
     async function handleSignupBtnClick() {
@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", function () {
     signupBtn.addEventListener("click", handleSignupBtnClick);
 
     // ------------------------------
-    // ④ 로그인
+    // M4 로그인
     // POST /accounts/api/token/
     // ------------------------------
     async function handleLoginSubmit() {

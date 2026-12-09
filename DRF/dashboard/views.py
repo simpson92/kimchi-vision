@@ -11,7 +11,7 @@ from .services import stats_build_classes, stats_build_daily, stats_build_summar
 @ensure_csrf_cookie
 def dashboard_page(request):
     """
-    [P3 대시보드 화면]
+    [SCR-03 대시보드 화면]
     GET /dashboard/
     """
     return render(request, "dashboard/dashboard.html")

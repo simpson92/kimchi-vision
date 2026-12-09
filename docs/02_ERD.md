@@ -53,13 +53,13 @@
 
 ### 그림(erd.png)과 코드의 차이
 
-그림을 코드로 옮기면서 아래 5가지를 정했습니다. Lucidchart 그림도 다음 수정 때 맞출 예정입니다.
+그림을 코드로 옮기면서 아래 5가지를 정했습니다. 2026-12-09 그림 수정: ③ 반영(`ai_model_id`), InspectionJob `is_hidden` 추가, Device ↔ LakehouseRaw · InferenceEvent 관계 표기 수정, 키 글자 색(PK 빨강 · UK 파랑 · FK 초록), 겹친 관계선 분리. ① ② ④ ⑤ 는 그림을 그대로 두고 이 표로 차이를 설명합니다.
 
 | # | 그림 | 코드 | 이유 |
 | --- | --- | --- | --- |
 | ① | InspectionJob `data_id` → LakehouseRaw | **삭제** | Job → Raw → Event → Job 순환 참조. 원본은 `job.event.raw` 로 찾을 수 있음 |
 | ② | InspectionMart `date` + `task` (UK) | **`task` 삭제, `date` 만 UK** | 검사 종류가 김치 이물 검사 하나뿐이고, InferenceEvent 에 `task` 컬럼이 없음 |
-| ③ | InferenceEvent `model_id` | **`ai_model_id`** | InspectionJob 과 같은 이름으로 통일 |
+| ③ | InferenceEvent `model_id` | **`ai_model_id`** | InspectionJob 과 같은 이름으로 통일 (2026-12-09 그림에도 반영) |
 | ④ | User `created_at` | **`date_joined`** | `AbstractUser` 에 이미 가입 시각이 있음 (v1.0 에서 `created_at` 삭제) |
 | ⑤ | InspectionMart 에 PK 없음 | **`id` (자동 PK)** | Django 기본. 중복 방지는 `date` UK 가 담당 |
 

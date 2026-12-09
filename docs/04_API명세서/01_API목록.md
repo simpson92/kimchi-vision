@@ -6,28 +6,33 @@
 | --- | --- |
 | 구현 | `DRF/accounts`, `DRF/inspections`, `DRF/dashboard` 의 `urls.py` · `views.py` |
 
-| ID | 기능 | Method | URL | 권한 | 화면 | 상태 |
+| API ID | 기능 | Method | URL | 권한 | 상태 | 기능 ID | 화면 ID |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | 회원가입 | POST | `/accounts/api/signup/` | 누구나 | ✅ 있음 | F-01&nbsp;회원가입 | SCR-01&nbsp;검사&nbsp;화면&nbsp;(공통&nbsp;상단) |
+| A2 | 로그인 (세션) | POST | `/accounts/api/login/` | 누구나 | ✅ 있음 (Admin · 개발용) | F-02&nbsp;로그인&nbsp;/&nbsp;로그아웃 | - |
+| A3 | 로그아웃 | POST | `/accounts/api/logout/` | 로그인 | ✅ 있음 (Refresh 블랙리스트) | F-02&nbsp;로그인&nbsp;/&nbsp;로그아웃<br>F-17&nbsp;JWT&nbsp;인증 | SCR-01&nbsp;검사&nbsp;화면<br>SCR-03&nbsp;대시보드 |
+| A4 | 로그인 상태 확인 | GET | `/accounts/api/me/` | 누구나 | ✅ 있음 (`is_staff` 포함) | F-03&nbsp;로그인&nbsp;상태&nbsp;확인 | SCR-01&nbsp;검사&nbsp;화면<br>SCR-03&nbsp;대시보드 |
+| A5 | 토큰 발급 (JWT 로그인) | POST | `/accounts/api/token/` | 누구나 | ✅ 있음 | F-02&nbsp;로그인&nbsp;/&nbsp;로그아웃<br>F-17&nbsp;JWT&nbsp;인증 | SCR-01&nbsp;검사&nbsp;화면&nbsp;(공통&nbsp;상단) |
+| A6 | 토큰 갱신 | POST | `/accounts/api/token/refresh/` | 누구나 (Refresh 필요) | ✅ 있음 (`api.js` 자동) | F-03&nbsp;로그인&nbsp;상태&nbsp;확인<br>F-17&nbsp;JWT&nbsp;인증 | SCR-01&nbsp;검사&nbsp;화면<br>SCR-03&nbsp;대시보드 |
+| I1 | 검사 실행 (추론 + 저장) | POST | `/inspections/api/jobs/` | 로그인 | ✅ 있음 | F-04&nbsp;파일&nbsp;불러오기<br>F-05&nbsp;AI&nbsp;추론<br>F-06&nbsp;AI&nbsp;서버&nbsp;장애&nbsp;처리<br>F-07&nbsp;검사&nbsp;기록&nbsp;저장<br>F-08&nbsp;원본&nbsp;이미지&nbsp;보관 | SCR-01&nbsp;검사&nbsp;화면 |
+| I2 | 검사 이력 목록 | GET | `/inspections/api/jobs/` | 로그인 (본인 것만) · `scope` · `user` 는 관리자 | ✅ 있음 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 | SCR-02&nbsp;내&nbsp;검사&nbsp;이력<br>SCR-03&nbsp;대시보드 |
+| I3 | 검사 상세 (+ 검출 박스) | GET | `/inspections/api/jobs/{job_id}/` | 본인 · 관리자 | ✅ 있음 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 | SCR-02&nbsp;내&nbsp;검사&nbsp;이력<br>SCR-03&nbsp;대시보드 |
+| I4 | 검사 이미지 | GET | `/inspections/api/jobs/{job_id}/image/` | 본인 · 관리자 | ✅ 있음 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 | SCR-02&nbsp;내&nbsp;검사&nbsp;이력<br>SCR-03&nbsp;대시보드 |
+| I5 | 검사 기록 **숨김** | DELETE | `/inspections/api/jobs/{job_id}/` | **본인만** | ✅ 있음 | F-18&nbsp;검사&nbsp;기록&nbsp;삭제 | SCR-02&nbsp;내&nbsp;검사&nbsp;이력 |
+| S1 | 요약 숫자 카드 | GET | `/dashboard/api/summary/` | 관리자 | ✅ 있음 | F-14&nbsp;불량&nbsp;판정률&nbsp;·&nbsp;실패율 | SCR-03&nbsp;대시보드 |
+| S2 | 일별 OK / NG | GET | `/dashboard/api/daily/` | 관리자 | ✅ 있음 | F-13&nbsp;일별&nbsp;검사&nbsp;현황 | SCR-03&nbsp;대시보드 |
+| S3 | 클래스별 검출 수 | GET | `/dashboard/api/classes/` | 관리자 | ✅ 있음 | F-15&nbsp;이물&nbsp;종류&nbsp;·&nbsp;장치&nbsp;·&nbsp;모델별&nbsp;통계 | SCR-03&nbsp;대시보드 |
+| AI-01 | AI 서버 상태 확인 | GET | `:8001/health` | 내부 (DRF 만 호출) | ✅ 있음 (6장) | F-06&nbsp;AI&nbsp;서버&nbsp;장애&nbsp;처리 | - |
+| AI-02 | AI 이물 검출 | POST | `:8001/predict` | 내부 (DRF 만 호출) | ✅ 있음 · 실제 모델 연결 (6장) | F-05&nbsp;AI&nbsp;추론<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시 | - |
+
+화면 주소 (화면 ID 는 05 화면설계서 1장에서 정의)
+
+| 화면 ID | 화면 | Method | URL | 권한 | 상태 | 기능 ID |
 | --- | --- | --- | --- | --- | --- | --- |
-| A1 | 회원가입 | POST | `/accounts/api/signup/` | 누구나 | 공통 상단 | ✅ 있음 |
-| A2 | 로그인 (세션) | POST | `/accounts/api/login/` | 누구나 | Admin · 개발용 | ✅ 있음 |
-| A3 | 로그아웃 | POST | `/accounts/api/logout/` | 로그인 | 공통 상단 | ✅ 있음 (Refresh 블랙리스트) |
-| A4 | 로그인 상태 확인 | GET | `/accounts/api/me/` | 누구나 | 공통 상단 | ✅ 있음 (`is_staff` 포함) |
-| A5 | 토큰 발급 (JWT 로그인) | POST | `/accounts/api/token/` | 누구나 | 공통 상단 | ✅ 있음 |
-| A6 | 토큰 갱신 | POST | `/accounts/api/token/refresh/` | 누구나 (Refresh 필요) | 공통 (`api.js` 자동) | ✅ 있음 |
-| I1 | 검사 실행 (추론 + 저장) | POST | `/inspections/api/jobs/` | 로그인 | `/` | ✅ 있음 |
-| I2 | 검사 이력 목록 | GET | `/inspections/api/jobs/` | 로그인 (본인 것만) · `scope` · `user` 는 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
-| I3 | 검사 상세 (+ 검출 박스) | GET | `/inspections/api/jobs/{job_id}/` | 본인 · 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
-| I4 | 검사 이미지 | GET | `/inspections/api/jobs/{job_id}/image/` | 본인 · 관리자 | `/history/`, `/dashboard/` | ✅ 있음 |
-| I5 | 검사 기록 **숨김** | DELETE | `/inspections/api/jobs/{job_id}/` | **본인만** | `/history/` | ✅ 있음 |
-| S1 | 요약 숫자 카드 | GET | `/dashboard/api/summary/` | 관리자 | `/dashboard/` | ✅ 있음 |
-| S2 | 일별 OK / NG | GET | `/dashboard/api/daily/` | 관리자 | `/dashboard/` | ✅ 있음 |
-| S3 | 클래스별 검출 수 | GET | `/dashboard/api/classes/` | 관리자 | `/dashboard/` | ✅ 있음 |
-| P1 | 검사 화면 | GET | `/` | 누구나 | - | ✅ 있음 |
-| P2 | 내 검사 이력 화면 | GET | `/history/` | 로그인 (아니면 `/` 로 이동) | - | 📋 새로 |
-| P3 | 대시보드 화면 | GET | `/dashboard/` | 관리자 (아니면 `/` 로 이동) | - | 📋 새로 |
-| - | 관리자 화면 | GET | `/admin/` | 관리자 | - | ✅ 있음 |
-| AI-01 | AI 서버 상태 확인 | GET | `:8001/health` | 내부 (DRF 만 호출) | - | ✅ 있음 (6장) |
-| AI-02 | AI 이물 검출 | POST | `:8001/predict` | 내부 (DRF 만 호출) | - | ✅ 있음 · 실제 모델 연결 (6장) |
+| SCR-01 | 검사 화면 | GET | `/` | 누구나 | ✅ 있음 | F-01&nbsp;회원가입<br>F-02&nbsp;로그인&nbsp;/&nbsp;로그아웃<br>F-03&nbsp;로그인&nbsp;상태&nbsp;확인<br>F-04&nbsp;파일&nbsp;불러오기<br>F-05&nbsp;AI&nbsp;추론<br>F-06&nbsp;AI&nbsp;서버&nbsp;장애&nbsp;처리<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시 |
+| SCR-02 | 내 검사 이력 | GET | `/history/` | 로그인 (아니면 `/` 로 이동) | 📋 새로 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시<br>F-18&nbsp;검사&nbsp;기록&nbsp;삭제 |
+| SCR-03 | 대시보드 | GET | `/dashboard/` | 관리자 (아니면 `/` 로 이동) | ✅ 있음 | F-13&nbsp;일별&nbsp;검사&nbsp;현황<br>F-14&nbsp;불량&nbsp;판정률&nbsp;·&nbsp;실패율<br>F-15&nbsp;이물&nbsp;종류&nbsp;·&nbsp;장치&nbsp;·&nbsp;모델별&nbsp;통계<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 |
+| SCR-04 | 관리자 화면 | GET | `/admin/` | 관리자 | ✅ 있음 | F-11&nbsp;장치&nbsp;관리<br>F-12&nbsp;AI&nbsp;모델&nbsp;관리 |
 
 - `jobs` = 검사 요청(InspectionJob). `{job_id}` 는 **요청 번호**입니다. 실패한 검사는 결과(InferenceEvent)가 없어서 결과 번호로는 찾을 수 없기 때문입니다.
 - 공개 이미지 주소 `/media/...` 는 없앴습니다. 이미지는 I4 로만 받습니다. (NDA)
@@ -35,21 +40,21 @@
 
 ## 구현 위치
 
-| API | 위치 |
+| API ID | 위치 |
 | --- | --- |
 | A3 · A4 | `accounts/views.py` 의 `auth_logout_api` (Refresh 블랙리스트) · `auth_me_api` |
 | A5 · A6 | `accounts/urls.py` (SimpleJWT `TokenObtainPairView` · `TokenRefreshView`), 설정은 `config/settings.py` 의 `SIMPLE_JWT` |
 | 토큰 저장 · 자동 갱신 | `static/js/api.js` · `auth.js` |
-| I2 ~ I5 | `inspections/views.py` · `serializers.py` · `urls.py` (권한 공통 함수 `job_get_visible`) |
+| I1 ~ I5 | `inspections/views.py` (I1 · I2 는 `job_list_create_api` 하나) · `serializers.py` · `urls.py` (권한 공통 함수 `job_get_visible`) |
 | I5 숨김 칸 | `inspections/models.py` 의 `InspectionJob.is_hidden` (Migration `0002`) |
 | S1 ~ S3 | `dashboard/views.py` · `services.py` · `urls.py` (+ `config/urls.py` 에 `dashboard/` 연결) |
 | 공개 `/media/` 제거 | `config/urls.py` (`static(MEDIA_URL…)` 삭제) |
-| AI-01 · AI-02 | `AI/app/main.py` (`health` · `predict_api`) · `model.py` (`ai_model_get` · `predict`) · `config.py`, 호출은 `DRF/ai_gateway/services.py` 의 `ai_server_predict` |
+| AI-01 · AI-02 | `AI/app/main.py` (`health_api` · `predict_api`) · `model.py` (`ai_model_get` · `ai_model_predict`) · `config.py`, 호출은 `DRF/ai_gateway/services.py` 의 `ai_server_predict` |
 | 테스트 | 각 앱 `tests.py` — 권한(본인 · 남 · 관리자 · 비로그인) × API 별 상태 코드 |
 
 | 남은 일 | 위치 |
 | --- | --- |
-| P2 · P3 화면 | `templates/inspections/history.html`, `templates/dashboard/main.html`, `static/js/history.js` · `dashboard.js` (Chart.js) |
+| SCR-02 내 검사 이력 화면 | `templates/inspections/history.html`, `static/js/history.js` |
 
 ---
 

@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // ------------------------------
-    // ② 버튼 켜고 끄기
+    // M2 버튼 켜고 끄기
     // - 로그인 했고, 이미지를 불러왔을 때만 사용 가능
     // ------------------------------
     function updateInferBtn() {
@@ -42,7 +42,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("auth:changed", handleAuthChanged);
 
     // ------------------------------
-    // ⑤ 파일 불러오기 → 숨겨둔 파일 선택창 열기
+    // M5 파일 불러오기 → 숨겨둔 파일 선택창 열기
     // ------------------------------
     function handleFileBtnClick() {
         imageInput.click();
@@ -51,7 +51,7 @@ document.addEventListener("DOMContentLoaded", function () {
     fileBtn.addEventListener("click", handleFileBtnClick);
 
     // ------------------------------
-    // ① 자리에 미리보기
+    // M1 자리에 미리보기
     // ------------------------------
     function handleImageInputChange() {
         const file = imageInput.files[0];
@@ -144,7 +144,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // ------------------------------
-    // ② AI 추론
+    // M2 AI 추론
     // POST /inspections/api/jobs/
     // ------------------------------
     async function handleInferBtnClick() {
