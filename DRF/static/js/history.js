@@ -100,6 +100,10 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             histUserNameText.textContent = me.username;
+            // 공통 상단 메뉴 [대시보드] : 관리자에게만
+            if (me.is_staff) {
+                document.getElementById("histDashboardLink").style.display = "inline-flex";
+            }
             loadHistory(1);
         } catch (error) {
             console.error("로그인 확인 실패:", error.response?.data || error);
