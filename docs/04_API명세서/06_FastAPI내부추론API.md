@@ -8,7 +8,8 @@
 | --- | --- |
 | 서버 | `AI/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음) |
 | 호출 주체 | `DRF/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(15초, 화면 추론 요청은 20초로 더 길게) (`DRF/config/settings.py`) |
-| 참조 기능 · API | F-04 ~ F-08 AI 검사 · I1 `POST /inspections/api/jobs/` |
+| 기능 ID | F-04&nbsp;~&nbsp;F-08&nbsp;AI&nbsp;검사&nbsp;(파일&nbsp;불러오기&nbsp;~&nbsp;원본&nbsp;이미지&nbsp;보관) |
+| API ID | I1&nbsp;검사&nbsp;실행 (`POST /inspections/api/jobs/`) |
 | 인증 | 없음 (로컬 내부 호출로 제한. 사용자 인증 · 권한은 Django 가 I1 에서 확인) |
 | 하는 일 | 모델 로딩 · 이미지 검증 · YOLO 추론 · 검출 결과 반환 |
 | 하지 않는 일 | DB 저장 · 회원 · JWT · 화면 · 최종 업무 판정(OK/NG 는 Django `inspection_decide()`) |

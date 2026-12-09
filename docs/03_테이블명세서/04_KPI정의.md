@@ -9,22 +9,24 @@
 
 ## KPI 목록
 
-| KPI | 계산 방법 | 원본 테이블 · 컬럼 | 단위 |
-| --- | --- | --- | --- |
-| 전체 검사 요청 수 | 요청 행 수 (대기 · 성공 · 실패 모두) | inspectionjob | 건 |
-| 정상 판정 수 | 마트 `ok_count` | inspectionmart | 건 |
-| 불량 판정 수 | 마트 `ng_count` | inspectionmart | 건 |
-| 판정 불가 수 | 마트 `unknown_count` (규칙 v1 에서는 항상 0) | inspectionmart | 건 |
-| 작업 실패 수 | `status = FAILED` 건수 | inspectionjob.status | 건 |
-| **불량 판정률** | NG ÷ (OK + NG) × 100 | inspectionmart | % |
-| **작업 실패율** | FAILED ÷ (SUCCESS + FAILED) × 100 | inspectionjob.status | % |
-| 평균 처리 시간 | 성공한 요청의 `duration_ms` 평균 (업로드 저장 → 결과 저장 전체) | inspectionjob.duration_ms | ms |
-| 검출 이물 수 | 검출 상세 행 수 (= `detection_count` 합계) | detectionresult | 개 |
-| 이물 종류별 검출 수 | 검출 상세를 `class_name` 으로 GROUP BY | detectionresult.class_name | 개 |
-| 일별 검사 수 | 마트 `total_count` (날짜 = 한국시간 기준) | inspectionmart.date | 건 |
-| 장치별 검사 수 | 결과를 `device` 별 건수 | inferenceevent.device_id | 건 |
-| 모델별 검사 수 · 불량률 | 결과를 `ai_model` (이름 + 버전) 별 건수 · 불량률 | inferenceevent.ai_model_id, decision | 건, % |
-| 회원별 검사 수 | 요청을 `user` 별 건수 | inspectionjob.user_id | 건 |
+KPI ID 는 이 표에 생긴 순서대로 붙이고, 다른 문서에서는 `KPI-06 불량 판정률` 처럼 이름과 함께 씁니다 (07 ID-04).
+
+| KPI ID | KPI | 계산 방법 | 원본 테이블 · 컬럼 | 단위 |
+| --- | --- | --- | --- | --- |
+| KPI-01 | 전체 검사 요청 수 | 요청 행 수 (대기 · 성공 · 실패 모두) | inspectionjob | 건 |
+| KPI-02 | 정상 판정 수 | 마트 `ok_count` | inspectionmart | 건 |
+| KPI-03 | 불량 판정 수 | 마트 `ng_count` | inspectionmart | 건 |
+| KPI-04 | 판정 불가 수 | 마트 `unknown_count` (규칙 v1 에서는 항상 0) | inspectionmart | 건 |
+| KPI-05 | 작업 실패 수 | `status = FAILED` 건수 | inspectionjob.status | 건 |
+| KPI-06 | **불량 판정률** | NG ÷ (OK + NG) × 100 | inspectionmart | % |
+| KPI-07 | **작업 실패율** | FAILED ÷ (SUCCESS + FAILED) × 100 | inspectionjob.status | % |
+| KPI-08 | 평균 처리 시간 | 성공한 요청의 `duration_ms` 평균 (업로드 저장 → 결과 저장 전체) | inspectionjob.duration_ms | ms |
+| KPI-09 | 검출 이물 수 | 검출 상세 행 수 (= `detection_count` 합계) | detectionresult | 개 |
+| KPI-10 | 이물 종류별 검출 수 | 검출 상세를 `class_name` 으로 GROUP BY | detectionresult.class_name | 개 |
+| KPI-11 | 일별 검사 수 | 마트 `total_count` (날짜 = 한국시간 기준) | inspectionmart.date | 건 |
+| KPI-12 | 장치별 검사 수 | 결과를 `device` 별 건수 | inferenceevent.device_id | 건 |
+| KPI-13 | 모델별 검사 수 · 불량률 | 결과를 `ai_model` (이름 + 버전) 별 건수 · 불량률 | inferenceevent.ai_model_id, decision | 건, % |
+| KPI-14 | 회원별 검사 수 | 요청을 `user` 별 건수 | inspectionjob.user_id | 건 |
 
 ## 계산 규칙
 
@@ -47,14 +49,14 @@
 | clean.jpg | SUCCESS | OK | 0 | 4 ms |
 | err.jpg | FAILED | - | - | 3 ms |
 
-| KPI | 결과 | 계산 |
-| --- | --- | --- |
-| 전체 검사 요청 수 | 3건 | |
-| 마트 (그날) | OK 1 · NG 1 · UNKNOWN 0 · 전체 2 | 실패 건은 결과가 없어 마트에 안 들어감 |
-| 불량 판정률 | 50.00% | 1 ÷ (1 + 1) × 100 |
-| 작업 실패율 | 33.33% | 1 ÷ (2 + 1) × 100 |
-| 평균 처리 시간 | 6.0 ms | (8 + 4) ÷ 2 |
-| 검출 이물 수 | 2개 | 2 + 0 |
+| KPI ID | KPI | 결과 | 계산 |
+| --- | --- | --- | --- |
+| KPI-01 | 전체 검사 요청 수 | 3건 | |
+| - | 마트 (그날) | OK 1 · NG 1 · UNKNOWN 0 · 전체 2 | 실패 건은 결과가 없어 마트에 안 들어감 |
+| KPI-06 | 불량 판정률 | 50.00% | 1 ÷ (1 + 1) × 100 |
+| KPI-07 | 작업 실패율 | 33.33% | 1 ÷ (2 + 1) × 100 |
+| KPI-08 | 평균 처리 시간 | 6.0 ms | (8 + 4) ÷ 2 |
+| KPI-09 | 검출 이물 수 | 2개 | 2 + 0 |
 
 ## 주의
 

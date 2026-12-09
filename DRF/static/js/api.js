@@ -132,7 +132,7 @@ function getErrorMessage(error) {
 
 // ------------------------------
 // 로그인 상태가 바뀌었다고 다른 JS 에 알리기
-// auth.js 가 보내고 → main.js 가 받아서 ② 버튼을 켜고 끔
+// auth.js 가 보내고 → main.js 가 받아서 M2 버튼을 켜고 끔
 // ------------------------------
 function emitAuthChanged(isAuthenticated, username = "") {
     document.dispatchEvent(
