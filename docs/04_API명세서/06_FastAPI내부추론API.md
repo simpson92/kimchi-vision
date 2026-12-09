@@ -7,11 +7,11 @@
 | 항목 | 내용 |
 | --- | --- |
 | 서버 | `AI/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음) |
-| 호출 주체 | `DRF/ai_gateway/services.py` 의 `analyze_image()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(15초, 화면 추론 요청은 20초로 더 길게) (`DRF/config/settings.py`) |
-| 참조 기능 · API | F-04 ~ F-08 AI 검사 · I1 `POST /inspections/api/inference/` |
+| 호출 주체 | `DRF/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(15초, 화면 추론 요청은 20초로 더 길게) (`DRF/config/settings.py`) |
+| 참조 기능 · API | F-04 ~ F-08 AI 검사 · I1 `POST /inspections/api/jobs/` |
 | 인증 | 없음 (로컬 내부 호출로 제한. 사용자 인증 · 권한은 Django 가 I1 에서 확인) |
 | 하는 일 | 모델 로딩 · 이미지 검증 · YOLO 추론 · 검출 결과 반환 |
-| 하지 않는 일 | DB 저장 · 회원 · JWT · 화면 · 최종 업무 판정(OK/NG 는 Django `decide()`) |
+| 하지 않는 일 | DB 저장 · 회원 · JWT · 화면 · 최종 업무 판정(OK/NG 는 Django `inspection_decide()`) |
 
 ## 모델 · 추론 설정 (교과 8 Final Model 그대로)
 
@@ -21,7 +21,7 @@
 | 모델 이름 · 버전 | `kimchi-yolo11` · `exp001` | `MODEL_BASE_NAME` · `MODEL_VERSION` |
 | 입력 크기 | `imgsz = 1280` (exp001 학습 · 평가 값) | `IMGSZ` |
 | 신뢰도 기준 | `conf = 0.25` (팀 평가 기준) | `CONF` |
-| 로딩 시점 | 서버 시작 때 1번 (`lifespan` → `get_model()`, `lru_cache`) | `AI/app/main.py` · `model.py` |
+| 로딩 시점 | 서버 시작 때 1번 (`lifespan` → `ai_model_get()`, `lru_cache`) | `AI/app/main.py` · `model.py` |
 | 클래스 | 0 `leaf_paper` · 1 `plastic_stone_metal` · 2 `branch` · 3 `insect` · 4 `rubber_glove_unused`(미사용) · 5 `disease_browning` · 6 `green_onion_pepper` | 모델의 `names` (교과 8 `configs/dataset.yaml`) |
 
 confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Django 의 업무 판정(규칙 v1: 이물 1개 이상이면 NG)입니다. 둘을 같은 뜻으로 쓰지 않습니다.
@@ -62,7 +62,7 @@ confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Djang
 | `detections[].label` | 모델 `names[class_id]` | `DetectionResult.class_name` |
 | `detections[].confidence` | YOLO `boxes.conf` (0 ~ 1, 소수 넷째 자리) | `DetectionResult.confidence` |
 | `detections[].bbox` | YOLO `boxes.xyxy`, **원본 이미지 기준 픽셀** `[x1, y1, x2, y2]` | `DetectionResult.x1 · y1 · x2 · y2` |
-| `is_defect` | 이물 클래스 검출이 1개 이상 (`NOT_DEFECT_CLASSES` 제외, 지금은 비어 있음) | `decide()` → `InferenceEvent.decision` |
+| `is_defect` | 이물 클래스 검출이 1개 이상 (`NOT_DEFECT_CLASSES` 제외, 지금은 비어 있음) | `inspection_decide()` → `InferenceEvent.decision` |
 | `confidence` | 이물 중 가장 높은 확신도, 없으면 0.0 | `InferenceEvent.confidence` (없으면 NULL) |
 | `model` | 실제로 쓴 모델 정보 | `AIModel` (name + version 으로 자동 등록) |
 | `inference_ms` | 추론 시간 | I1 응답 · 화면 표시 |
@@ -90,7 +90,7 @@ FastAPI 는 Django 만 부르기 때문에, 사용자에게는 I1 의 응답으�
 | 응답 JSON 모양이 다름 | `KeyError` 등 → `AIServerError` | Job `FAILED`, `error_msg` "AI 서버 응답 형식이 다릅니다 …" | 503 |
 
 - 사용자에게는 503 하나로 안내하고, **원인은 `InspectionJob.error_msg` 로 구분**합니다. 어느 경우든 `InferenceEvent` 를 만들지 않으므로 OK/NG 로 저장되지 않습니다(06 실행검증 V5).
-- 브라우저 쪽 이미지 · 10MB 검사는 Django(`InferenceRequestSerializer`)가 먼저 하므로, 보통 FastAPI 400 · 413 까지 가지 않습니다.
+- 브라우저 쪽 이미지 · 10MB 검사는 Django(`InspectionRunInputSerializer`)가 먼저 하므로, 보통 FastAPI 400 · 413 까지 가지 않습니다.
 
 ---
 

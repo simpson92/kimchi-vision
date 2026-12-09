@@ -8,9 +8,9 @@
 
 | 층 | 저장 위치 | 한 줄의 의미 (Grain) | 저장하는 것 | 만드는 곳 | 만드는 때 |
 | --- | --- | --- | --- | --- | --- |
-| Bronze (원본) | 이미지 파일 `media/uploads/YYYY/MM/DD/` + 테이블 `dashboard_lakehouseraw` | 추론 결과 1건 | 원본 이미지 위치(`object_uri`) · 해시(`file_sha256`) · AI 서버 응답 JSON 그대로(`raw_payload`) | `dashboard/services.py` 의 `save_lakehouse_raw()` | 검사 성공 시, 결과 저장과 같은 트랜잭션 |
-| Silver (정제) | `inspections_inspectionjob` · `inspections_inferenceevent` · `inspections_detectionresult` | 요청 1회 · 결과 1건 · 이물 1개 | AI 응답을 컬럼 · 자료형으로 나누고 서비스 판정(`decision`)을 붙인 값 | `inspections/services.py` 의 `run_inspection()` | 검사 요청 · 결과 저장 시 |
-| Gold (집계) | `dashboard_inspectionmart` | 날짜 1일 (한국시간) | 판정별 건수 (OK · NG · UNKNOWN · 전체) | `dashboard/services.py` 의 `build_daily_mart()` · `refresh_mart_for()` | 결과를 저장한 직후 그날 줄을 다시 계산 |
+| Bronze (원본) | 이미지 파일 `media/uploads/YYYY/MM/DD/` + 테이블 `dashboard_lakehouseraw` | 추론 결과 1건 | 원본 이미지 위치(`object_uri`) · 해시(`file_sha256`) · AI 서버 응답 JSON 그대로(`raw_payload`) | `dashboard/services.py` 의 `lakehouse_raw_create()` | 검사 성공 시, 결과 저장과 같은 트랜잭션 |
+| Silver (정제) | `inspections_inspectionjob` · `inspections_inferenceevent` · `inspections_detectionresult` | 요청 1회 · 결과 1건 · 이물 1개 | AI 응답을 컬럼 · 자료형으로 나누고 서비스 판정(`decision`)을 붙인 값 | `inspections/services.py` 의 `inspection_run()` | 검사 요청 · 결과 저장 시 |
+| Gold (집계) | `dashboard_inspectionmart` | 날짜 1일 (한국시간) | 판정별 건수 (OK · NG · UNKNOWN · 전체) | `dashboard/services.py` 의 `mart_build_daily()` · `mart_build_for()` | 결과를 저장한 직후 그날 줄을 다시 계산 |
 
 - 관리자 통계 API(S1 ~ S3)는 Gold 를 기본으로 쓰고, Gold 에 없는 값(실패 수 · 처리 시간 · 이물 종류별 수)은 Silver 에서 바로 셉니다. (04 API명세서 3장)
 
@@ -19,7 +19,7 @@
 | 단계 | 입력 | 변환 | 출력 |
 | --- | --- | --- | --- |
 | 수집 → Bronze | 업로드 이미지 · AI 서버 응답 | 이미지는 파일로 저장하고 위치 · SHA-256 해시만 기록, AI 응답은 손대지 않고 JSON 그대로 | `lakehouseraw` 1줄 |
-| Bronze → Silver | AI 응답 (`is_defect` · `detections` · `confidence` · `model`) | 판정 규칙 v1(`decide()`)로 `decision` 결정, 검출 목록을 이물 1개당 1줄로 분리, 이물 0개일 때 확신도 0.0 → NULL, 처음 보는 모델 버전은 AI 모델 테이블에 자동 등록 | `inferenceevent` 1줄 + `detectionresult` N줄 |
+| Bronze → Silver | AI 응답 (`is_defect` · `detections` · `confidence` · `model`) | 판정 규칙 v1(`inspection_decide()`)로 `decision` 결정, 검출 목록을 이물 1개당 1줄로 분리, 이물 0개일 때 확신도 0.0 → NULL, 처음 보는 모델 버전은 AI 모델 테이블에 자동 등록 | `inferenceevent` 1줄 + `detectionresult` N줄 |
 | Silver → Gold | `inferenceevent.recorded_at` · `decision` | 한국 날짜로 바꿔 날짜별로 묶고 판정별 개수 세기, 같은 날짜는 덮어쓰기(`update_or_create`) | `inspectionmart` 날짜 1줄 |
 
 - 실제 코드에서는 Bronze 와 Silver 를 **같은 트랜잭션**에서 만듭니다. 하나라도 실패하면 둘 다 저장하지 않고 요청만 `FAILED` 로 남습니다. (이 문서 1장 저장 정책)

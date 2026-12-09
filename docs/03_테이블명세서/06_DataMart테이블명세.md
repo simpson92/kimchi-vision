@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 구현 | 테이블 `dashboard_inspectionmart` · 함수 `dashboard/services.py` 의 `build_daily_mart()` · `refresh_mart_for()` |
+| 구현 | 테이블 `dashboard_inspectionmart` · 함수 `dashboard/services.py` 의 `mart_build_daily()` · `mart_build_for()` |
 
 ## 마트 정의 — `inspection_mart`
 
@@ -15,7 +15,7 @@
 | 저장 단위 (Grain) | **날짜 1일당 1줄** (한국시간 기준) |
 | 분석 기준 (Dimension) | 날짜(`date`) |
 | 측정값 (Measure) | `ok_count`, `ng_count`, `unknown_count`, `total_count` |
-| 생성 방식 | 검사 결과를 저장할 때마다 그날 줄을 다시 계산 (`refresh_mart_for(recorded_at)`, 실시간). 지난 날짜는 `build_daily_mart(날짜)` 로 직접 |
+| 생성 방식 | 검사 결과를 저장할 때마다 그날 줄을 다시 계산 (`mart_build_for(recorded_at)`, 실시간). 지난 날짜는 `mart_build_daily(날짜)` 로 직접 |
 | 재생성 | 같은 날짜로 다시 부르면 덮어씀 (`update_or_create`) → 몇 번을 다시 돌려도 결과가 같음 |
 | 저장 위치 | 운영 DB 안의 테이블 (SQLite → 나중 PostgreSQL) |
 | 활용 | 관리자 통계 API → 화면 그래프 (나중) |
@@ -40,7 +40,7 @@
 ## 집계 방법
 
 ```python
-# dashboard/services.py — build_daily_mart(target_date)
+# dashboard/services.py — mart_build_daily(target_date)
 start = datetime.combine(target_date, time.min, tzinfo=Asia/Seoul)   # 그날 00:00 (한국)
 end = start + timedelta(days=1)                                     # 다음 날 00:00
 
