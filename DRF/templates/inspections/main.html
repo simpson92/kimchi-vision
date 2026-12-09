@@ -11,8 +11,8 @@
 
     <!-- ③ ④ 로그인 전 : ID / PW 입력 -->
     <div id="loginBox" class="auth-box">
-        <input type="text" id="username" placeholder="ID" autocomplete="username">
-        <input type="password" id="password" placeholder="PW" autocomplete="current-password">
+        <input type="text" id="usernameInput" placeholder="ID" autocomplete="username">
+        <input type="password" id="passwordInput" placeholder="PW" autocomplete="current-password">
 
         <div class="button-row">
             <!-- ③ 회원가입 -->
@@ -24,7 +24,7 @@
 
     <!-- 로그인 후 : 사용자 정보 + 로그아웃 -->
     <div id="userBox" class="auth-box" style="display: none;">
-        <p><strong id="userName"></strong> 님 로그인 중</p>
+        <p><strong id="userNameText"></strong> 님 로그인 중</p>
         <button type="button" id="logoutBtn" class="btn btn-small">로그아웃</button>
     </div>
 </header>
@@ -36,10 +36,10 @@
 
         <!-- ① 컨베이어 벨트 사진이 들어오는 자리 -->
         <div class="image-box" id="imageBox">
-            <p id="imagePlaceholder" class="muted">이미지를 불러와 주세요</p>
-            <img id="imagePreview" class="image-preview" alt="입력 이미지" style="display: none;">
+            <p id="imagePlaceholderText" class="muted">이미지를 불러와 주세요</p>
+            <img id="imagePreviewImg" class="image-preview" alt="입력 이미지" style="display: none;">
         </div>
-        <p id="fileName" class="file-name muted"></p>
+        <p id="fileNameText" class="file-name muted"></p>
 
         <!-- (변경) 버튼 줄을 이미지 바로 아래 오른쪽 정렬로 -->
         <div class="button-row toolbar">
@@ -50,7 +50,7 @@
             <!-- ② AI 추론 버튼 (로그인 전에는 비활성) -->
             <button type="button" id="inferBtn" class="btn btn-primary" disabled>AI 추론</button>
         </div>
-        <p id="inferHint" class="hint">로그인 후 AI 추론을 사용할 수 있습니다.</p>
+        <p id="inferHintText" class="hint">로그인 후 AI 추론을 사용할 수 있습니다.</p>
     </div>
 
     <!-- ==================== 오른쪽 : 검사 결과 ==================== -->
@@ -70,5 +70,5 @@
 
 {% block script %}
 <script src="{% static 'js/auth.js' %}"></script>
-<script src="{% static 'js/inference.js' %}"></script>
+<script src="{% static 'js/main.js' %}"></script>
 {% endblock %}

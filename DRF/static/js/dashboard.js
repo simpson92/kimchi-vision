@@ -1,28 +1,28 @@
 // ------------------------------
-// [P3 대시보드] dashboard.js
+// [SCR-03 대시보드] dashboard.js
 // 관리자 확인(A4) → S1 · S2 · S3 호출 → 카드 · 그래프 표시
 // 서버 값은 모두 textContent 로 넣습니다 (innerHTML 사용 X)
 // ------------------------------
 document.addEventListener("DOMContentLoaded", function () {
-    const dashUserName = document.getElementById("dashUserName");
+    const dashUserNameText = document.getElementById("dashUserNameText");
     const dashLogoutBtn = document.getElementById("dashLogoutBtn");
 
     const periodSelect = document.getElementById("periodSelect");
-    const dateFrom = document.getElementById("dateFrom");
-    const dateTo = document.getElementById("dateTo");
+    const dateFromInput = document.getElementById("dateFromInput");
+    const dateToInput = document.getElementById("dateToInput");
     const searchBtn = document.getElementById("searchBtn");
     const periodText = document.getElementById("periodText");
-    const dashMessage = document.getElementById("dashMessage");
+    const dashMessageText = document.getElementById("dashMessageText");
 
-    const cardJobCount = document.getElementById("cardJobCount");
-    const cardDefectRate = document.getElementById("cardDefectRate");
-    const cardFailureRate = document.getElementById("cardFailureRate");
-    const cardDetectionCount = document.getElementById("cardDetectionCount");
+    const jobCountCard = document.getElementById("jobCountCard");
+    const defectRateCard = document.getElementById("defectRateCard");
+    const failureRateCard = document.getElementById("failureRateCard");
+    const detectionCountCard = document.getElementById("detectionCountCard");
 
-    const dailyCanvas = document.getElementById("dailyChart");
-    const dailyEmpty = document.getElementById("dailyEmpty");
-    const classCanvas = document.getElementById("classChart");
-    const classEmpty = document.getElementById("classEmpty");
+    const dailyChart = document.getElementById("dailyChart");
+    const dailyEmptyText = document.getElementById("dailyEmptyText");
+    const classChart = document.getElementById("classChart");
+    const classEmptyText = document.getElementById("classEmptyText");
 
     // 다시 조회할 때 이전 그래프를 지우기 위해 보관
     let dailyChartObj = null;
@@ -30,10 +30,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // 관리자가 아니면 알림 후 메인으로
     // (요청 3개가 동시에 실패해도 알림은 1번만)
-    let leaving = false;
-    function goMain(message) {
-        if (leaving) return;
-        leaving = true;
+    let isLeaving = false;
+    function goToMain(message) {
+        if (isLeaving) return;
+        isLeaving = true;
         alert(message);
         location.href = "/";
     }
@@ -42,32 +42,32 @@ document.addEventListener("DOMContentLoaded", function () {
     // 화면 열릴 때 관리자 확인
     // GET /accounts/api/me/ (A4)
     // ------------------------------
-    async function checkAdmin() {
+    async function loadAdminCheck() {
         try {
             const response = await api.get("/accounts/api/me/");
             const me = response.data;
 
             if (!me.is_authenticated) {
-                goMain("로그인 후 이용할 수 있습니다.");
+                goToMain("로그인 후 이용할 수 있습니다.");
                 return;
             }
             if (!me.is_staff) {
-                goMain("관리자만 사용할 수 있습니다.");
+                goToMain("관리자만 사용할 수 있습니다.");
                 return;
             }
 
-            dashUserName.textContent = me.username;
+            dashUserNameText.textContent = me.username;
             loadDashboard();
         } catch (error) {
             console.error("관리자 확인 실패:", error.response?.data || error);
-            goMain("로그인 상태를 확인할 수 없습니다.");
+            goToMain("로그인 상태를 확인할 수 없습니다.");
         }
     }
 
     // ------------------------------
     // 날짜 → "YYYY-MM-DD" (브라우저 기준 날짜)
     // ------------------------------
-    function toDateText(date) {
+    function formatDateText(date) {
         const y = date.getFullYear();
         const m = String(date.getMonth() + 1).padStart(2, "0");
         const d = String(date.getDate()).padStart(2, "0");
@@ -85,15 +85,15 @@ document.addEventListener("DOMContentLoaded", function () {
             const today = new Date();
             const from = new Date();
             from.setDate(today.getDate() - 29);
-            return { date_from: toDateText(from), date_to: toDateText(today) };
+            return { date_from: formatDateText(from), date_to: formatDateText(today) };
         }
 
         if (period === "custom") {
-            if (!dateFrom.value || !dateTo.value) {
+            if (!dateFromInput.value || !dateToInput.value) {
                 alert("시작 날짜와 끝 날짜를 모두 선택해주세요.");
                 return null;
             }
-            return { date_from: dateFrom.value, date_to: dateTo.value };
+            return { date_from: dateFromInput.value, date_to: dateToInput.value };
         }
 
         return {};
@@ -109,10 +109,10 @@ document.addEventListener("DOMContentLoaded", function () {
     // ------------------------------
     function renderSummary(data) {
         periodText.textContent = `${data.date_from} ~ ${data.date_to}`;
-        cardJobCount.textContent = data.job_count + "건";
-        cardDefectRate.textContent = formatRate(data.defect_rate);
-        cardFailureRate.textContent = formatRate(data.failure_rate);
-        cardDetectionCount.textContent = data.detection_count + "개";
+        jobCountCard.textContent = data.job_count + "건";
+        defectRateCard.textContent = formatRate(data.defect_rate);
+        failureRateCard.textContent = formatRate(data.failure_rate);
+        detectionCountCard.textContent = data.detection_count + "개";
     }
 
     // ------------------------------
@@ -128,15 +128,15 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (total === 0) {
-            dailyCanvas.style.display = "none";
-            dailyEmpty.style.display = "block";
+            dailyChart.style.display = "none";
+            dailyEmptyText.style.display = "block";
             return;
         }
 
-        dailyCanvas.style.display = "block";
-        dailyEmpty.style.display = "none";
+        dailyChart.style.display = "block";
+        dailyEmptyText.style.display = "none";
 
-        dailyChartObj = new Chart(dailyCanvas, {
+        dailyChartObj = new Chart(dailyChart, {
             type: "bar",
             data: {
                 labels: days.map((day) => day.date.slice(5)),
@@ -166,15 +166,15 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (classes.length === 0) {
-            classCanvas.style.display = "none";
-            classEmpty.style.display = "block";
+            classChart.style.display = "none";
+            classEmptyText.style.display = "block";
             return;
         }
 
-        classCanvas.style.display = "block";
-        classEmpty.style.display = "none";
+        classChart.style.display = "block";
+        classEmptyText.style.display = "none";
 
-        classChartObj = new Chart(classCanvas, {
+        classChartObj = new Chart(classChart, {
             type: "bar",
             data: {
                 labels: classes.map((c) => c.class_name),
@@ -197,7 +197,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (params === null) return;
 
         searchBtn.disabled = true;
-        dashMessage.textContent = "불러오는 중...";
+        dashMessageText.textContent = "불러오는 중...";
 
         try {
             const [summary, daily, classes] = await Promise.all([
@@ -209,41 +209,47 @@ document.addEventListener("DOMContentLoaded", function () {
             renderSummary(summary.data);
             renderDailyChart(daily.data);
             renderClassChart(classes.data);
-            dashMessage.textContent = "";
+            dashMessageText.textContent = "";
         } catch (error) {
             console.error("대시보드 조회 실패:", error.response?.data || error);
 
             if (error.response?.status === 403) {
-                goMain("관리자만 사용할 수 있습니다.");
+                goToMain("관리자만 사용할 수 있습니다.");
                 return;
             }
-            dashMessage.textContent = "조회 실패: " + getErrorMessage(error);
+            dashMessageText.textContent = "조회 실패: " + getErrorMessage(error);
         } finally {
             searchBtn.disabled = false;
         }
     }
 
     // D1 기간 선택: "직접 입력" 일 때만 날짜칸 보이기
-    periodSelect.addEventListener("change", function () {
+    function handlePeriodSelectChange() {
         const isCustom = periodSelect.value === "custom";
-        dateFrom.style.display = isCustom ? "inline-block" : "none";
-        dateTo.style.display = isCustom ? "inline-block" : "none";
-    });
+        dateFromInput.style.display = isCustom ? "inline-block" : "none";
+        dateToInput.style.display = isCustom ? "inline-block" : "none";
+    }
+
+    periodSelect.addEventListener("change", handlePeriodSelectChange);
 
     searchBtn.addEventListener("click", loadDashboard);
 
     // ------------------------------
     // 로그아웃 (A3) → 메인으로
     // ------------------------------
-    dashLogoutBtn.addEventListener("click", async function () {
-        await logout();
+    async function handleDashLogoutBtnClick() {
+        await fetchAuthLogout();
         location.href = "/";
-    });
+    }
+
+    dashLogoutBtn.addEventListener("click", handleDashLogoutBtnClick);
 
     // 토큰 만료 (api.js 가 보냄)
-    document.addEventListener("auth:expired", function () {
-        goMain("로그인이 만료되었습니다. 다시 로그인해주세요.");
-    });
+    function handleAuthExpired() {
+        goToMain("로그인이 만료되었습니다. 다시 로그인해주세요.");
+    }
 
-    checkAdmin();
+    document.addEventListener("auth:expired", handleAuthExpired);
+
+    loadAdminCheck();
 });

@@ -52,7 +52,7 @@ class InspectionMart(models.Model):
     [검사 마트] 날짜 1일당 1줄 (추론 결과를 날짜별로 집계)
     - 원본: InferenceEvent (recorded_at 을 한국 시간 날짜로 바꿔서 묶음)
     - 검사 종류가 김치 이물 검사 하나뿐이라 ERD 의 task 컬럼은 두지 않습니다.
-    - 만드는 방법: dashboard/services.py 의 build_daily_mart(날짜)
+    - 만드는 방법: dashboard/services.py 의 mart_build_daily(날짜)
     """
 
     # ERD: date DATE UK

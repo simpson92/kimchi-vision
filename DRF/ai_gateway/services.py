@@ -12,7 +12,7 @@ class AIServerError(Exception):
     """
 
 
-def load_image(image_file):
+def upload_open(image_file):
     """
     [이미지 읽기]
     업로드된 파일 → Pillow 이미지(RGB)
@@ -25,7 +25,7 @@ def load_image(image_file):
     return image.convert("RGB")
 
 
-def analyze_image(image):
+def ai_server_predict(image):
     """
     [AI 분석] FastAPI 서버(AI/)에 이미지를 보내고 결과를 받음
 
