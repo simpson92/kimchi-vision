@@ -144,7 +144,7 @@ def job_detail_api(request, job_id):
     DELETE /inspections/api/jobs/{job_id}/ → [I5] 검사 기록 숨김
 
     - 같은 주소(같은 기록)에 방법(Method)만 다름 → 한 view 에서 나눠서 처리
-    - 로그인 안 함 → 403 / 없는 번호 · 남의 기록(관리자 제외) → 404
+    - 로그인 안 함 → 401 / 없는 번호 · 남의 기록(관리자 제외) → 404
     """
     job = job_get_visible(request, job_id)
 
@@ -227,8 +227,9 @@ def job_image_api(request, job_id):
 
     - 공개 /media/ 주소 대신, 로그인 · 권한 확인을 거친 뒤에만 이미지를 돌려줌 (NDA)
     - 권한 규칙은 I3 와 똑같음 → job_get_visible 재사용
-      (로그인 안 함 403 / 없는 번호 · 남의 기록 · 숨긴 기록 404, 관리자는 볼 수 있음)
-    - 응답은 JSON 이 아니라 이미지 파일 그대로 → 화면에서 <img src="이 주소"> 로 바로 사용
+      (로그인 안 함 401 / 없는 번호 · 남의 기록 · 숨긴 기록 404, 관리자는 볼 수 있음)
+    - 응답은 JSON 이 아니라 이미지 파일 그대로
+      → <img src> 에는 토큰이 안 붙어서 401. 화면(history.js)은 api 로 blob 을 받아 canvas 에 그림
     """
     job = job_get_visible(request, job_id)
 
