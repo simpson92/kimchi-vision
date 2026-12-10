@@ -541,3 +541,24 @@ class JobImageApiTests(APITestCase):
         missing = InspectionJob.objects.create(user=self.me, img_path="uploads/없는파일.jpg", status="FAILED")
         self.client.force_login(self.me)
         self.assertEqual(self.client.get(self.url(missing)).status_code, 404)
+
+
+# ─────────────────────────────────────────────
+# 화면 : 주소 · 템플릿 이름이 바뀌면 바로 알 수 있게
+# - 화면 view 는 HTML 틀만 줌 (로그인 확인 · 데이터는 JS 가 API 로)
+# ─────────────────────────────────────────────
+
+class MainPageTests(TestCase):
+    def test_메인_화면은_로그인_없이_200(self):
+        res = self.client.get("/")
+        self.assertEqual(res.status_code, 200)
+        self.assertTemplateUsed(res, "inspections/main.html")
+        self.assertIn("csrftoken", res.cookies)   # api.js 가 POST 때 쓰는 CSRF 쿠키
+
+
+class HistoryPageTests(TestCase):
+    def test_이력_화면은_로그인_없이_200(self):
+        res = self.client.get("/history/")
+        self.assertEqual(res.status_code, 200)
+        self.assertTemplateUsed(res, "inspections/history.html")
+        self.assertIn("csrftoken", res.cookies)
