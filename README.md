@@ -34,7 +34,7 @@
 | 웹 서버 | Python 3.12, Django 6, Django REST Framework, SimpleJWT |
 | AI 서버 | FastAPI, Uvicorn, Ultralytics YOLO11, PyTorch |
 | 화면 | Django Template, HTML · CSS · JavaScript, axios |
-| DB | SQLite (개발) → PostgreSQL (전환 예정) |
+| DB | PostgreSQL 18 (드라이버 psycopg 3) — 2026-12-10 SQLite 에서 전환 |
 | 패키지 관리 | uv |
 | 개발 환경 | Windows + WSL2 (Ubuntu), VSCode, Git · GitHub |
 
@@ -47,7 +47,7 @@ flowchart LR
     U["브라우저<br/>HTML · JS (api.js)"] -->|"JWT Bearer<br/>:8000"| D["Django · DRF<br/>accounts · inspections · dashboard"]
     D -->|"ai_gateway<br/>POST /predict"| A["FastAPI · AI 서버<br/>YOLO11 (:8001)"]
     A -->|"검출 결과 JSON"| D
-    D -->|"ORM"| DB[("DB<br/>운영 테이블 · 원본 · 마트")]
+    D -->|"ORM"| DB[("PostgreSQL<br/>운영 테이블 · 원본 · 마트")]
     D -->|"이미지 파일"| M["media/uploads/"]
 ```
 
@@ -101,11 +101,11 @@ kimchi-vision/
 
 ## 7. 프로젝트 실행 방법
 
-검사를 하려면 **두 서버를 모두** 켜야 합니다. 터미널을 2개 열어 각각 실행합니다.
+검사를 하려면 **PostgreSQL 과 두 서버(FastAPI · Django)를 모두** 켜야 합니다. 터미널을 2개 열어 각 서버를 실행합니다.
 
 ### 준비
 
-- Python 3.12 이상, [uv](https://docs.astral.sh/uv/)
+- Python 3.12 이상, [uv](https://docs.astral.sh/uv/), PostgreSQL 18 (WSL Ubuntu 기준 아래 "DB 준비")
 - 모델 가중치 `final_best.pt` 를 아래 위치에 넣기 (`.pt` 는 NDA 라 Git 에 없음)
 
 ```
@@ -119,6 +119,48 @@ kimchi/detection-model/models/final/final_best.pt
 | 맞는 파일인지 확인 | `sha256sum final_best.pt` → `029c0e92e59467fb…` 로 시작 |
 | 다른 위치에 둘 때 | 환경변수 `MODEL_PATH` 로 경로 지정 |
 | AI 서버 환경 | Python 3.12 · ultralytics 8.4.225 · torch 2.15.0 (CPU) · fastapi 0.165.0 (`AI/uv.lock` 고정) |
+
+### DB 준비 (PostgreSQL, 처음 한 번)
+
+DB 이름 `kimchi_vision`, 앱 전용 계정 `kimchi_app` 을 씁니다 (07 공통개발규약 11장). 비밀번호는 각자 정해서 `.env` 에만 적습니다.
+
+```bash
+sudo apt update
+```
+```bash
+sudo apt install -y postgresql
+```
+```bash
+sudo service postgresql start
+```
+```bash
+sudo -u postgres createuser --createdb --pwprompt kimchi_app
+```
+```bash
+sudo -u postgres createdb --owner=kimchi_app kimchi_vision
+```
+
+- `--createdb` 는 `manage.py test` 가 테스트용 DB 를 만들고 지우는 데 필요합니다. 슈퍼유저 권한은 주지 않습니다.
+- WSL 을 다시 켜면 서버가 꺼져 있을 수 있습니다. 그때는 `sudo service postgresql start` 만 다시 합니다. 켜져 있는지는 `pg_lsclusters` 의 `online` 으로 확인합니다.
+
+접속 정보 파일을 만듭니다. `DRF/.env.example` 을 복사한 뒤 `DRF/.env` 의 `DB_PASSWORD` 에 위에서 정한 비밀번호를 넣습니다. `.env` 는 Git 에 올라가지 않습니다.
+
+```bash
+cd DRF
+```
+```bash
+cp .env.example .env
+```
+
+| 변수 | 예시값 | 뜻 |
+| --- | --- | --- |
+| `DB_NAME` | `kimchi_vision` | DB 이름 |
+| `DB_USER` | `kimchi_app` | 앱 전용 계정 |
+| `DB_PASSWORD` | (각자) | 계정 비밀번호 |
+| `DB_HOST` | `127.0.0.1` | DB 서버 주소 |
+| `DB_PORT` | `5432` | DB 서버 포트 |
+
+데이터: 2026-12-10 전환 때 SQLite 기록은 옮기지 않고 **새로 시작**했습니다 (개발용 테스트 데이터, 06 실행검증 1장). 전환 전 SQLite DB · `media/` 는 레포 밖 백업과 Git 태그 `before-postgresql` 로 보관합니다. 새 DB 에서는 관리자 계정(`createsuperuser`)과 일반 계정(화면 회원가입)을 다시 만듭니다.
 
 ### AI 서버 (FastAPI, 8001)
 
@@ -148,6 +190,12 @@ uv sync
 ```bash
 uv run python manage.py migrate
 ```
+
+`migrate` 는 PostgreSQL 에 빈 테이블을 만듭니다(데이터는 옮기지 않음). Django 가 PostgreSQL 에 붙었는지는 아래로 확인합니다 (`postgresql kimchi_vision kimchi_app` 이면 성공).
+
+```bash
+uv run python manage.py shell -c "from django.db import connection; s = connection.settings_dict; print(connection.vendor, s['NAME'], s['USER'])"
+```
 ```bash
 uv run python manage.py runserver
 ```
@@ -166,7 +214,7 @@ uv run python manage.py createsuperuser
 uv run python manage.py test
 ```
 
-- AI 서버 없이 82개가 통과해야 합니다 (2026-12-10 기준). 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
+- AI 서버 없이 82개가 통과해야 합니다 (2026-12-10 기준, PostgreSQL). PostgreSQL 은 켜져 있어야 합니다. 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
 - `uv` 없이 `pip install -r requirements.txt` 로 설치해도 됩니다 (새 가상환경에서 확인, 06 실행검증 V-DB-13).
 
 ---
