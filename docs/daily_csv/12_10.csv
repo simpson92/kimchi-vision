@@ -1,0 +1,21 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-10,심준형,Docs,코드 최적화 2차 점검,1차(12/08) 이후 새 코드(#32 · #34 · #35 · #37) 점검 · 필수 0 · 권장 3 · 5-7 PostgreSQL 호환성 점검(SQLite 전용 코드 없음) · 점검 전 테스트 79개 통과,완료,8 코드 최적화
+2026-12-10,심준형,Refactor,2차 권장 개선,history.js 실패 이유 고정 문구(getFailReasonText) · 실패 기록 안내 문구 · views.py I3 · I4 주석 403 → 401 · 화면 테스트 3개 추가(79 → 82),완료,PR #41 · b2897d3
+2026-12-10,심준형,Done,PR 머지,2차 권장 개선(#41) 머지,완료,PR #41 · 9f2bd92
+2026-12-10,심준형,Docs,수정 후 재검증 · 전환 준비,STEP 05 새 환경 · 실제 모델 · 화면 재검증 10개(V-DB-13~15 · V-API-01~02 · V-SCR-01~05) · STEP 06 체크리스트 9개 · 백업 태그 before-postgresql,완료,8 코드 최적화
+2026-12-10,심준형,Docs,8회차 문서 반영,06 코드 리뷰 · 리팩토링 검증 절 + 그림 10장 · 03 is_hidden · 05 SCR-02 · 07 DB 전환 전 점검 순서(v4.1) · 01 · README 테스트 82개,완료,PR #42 · ea6c66a
+2026-12-10,심준형,Docs,코드 최적화 정리 PDF,12/08~12/10 점검 · 문제 · 수정 · 재검증 과정 3쪽 정리,완료,8 코드 최적화
+2026-12-10,심준형,Chore,SQLite → PostgreSQL 전환,PostgreSQL 18.7 설치 · 전용 DB · 계정 생성 · psycopg 3.3.10 · python-dotenv 추가 · settings.py DATABASES를 .env에서 읽게 변경 · .env.example 추가 · migrate,완료,PR #43 · c4b2631
+2026-12-10,심준형,Docs,PostgreSQL 전환 검증 · 문서,06 PostgreSQL 전환 검증 V-DB-16~23 + 그림 11장 · 07 11장 DB 운영 규칙(v4.2) · README DB 준비 · .env · 01 · 03 DB 표기,완료,PR #43 · 31857d7
+2026-12-10,심준형,Docs,PostgreSQL 전환 정리 PDF,설치 · 계정 · 연결 설정 · migrate · 검증 01~08 과정 3쪽 정리,완료,9 PostgreSQL
+2026-12-10,김하민,Docs,코드 최적화 3차 점검 (공동),문서 ↔ 코드 대조(5-1 models ↔ 03 · 5-2 serializers ↔ 04 · 5-5 FastAPI · 5-6 화면) · 03 is_hidden 누락 · 05 SCR-02 늦음 발견,완료,8 코드 최적화
+2026-12-10,김하민,Docs,데이터 처리 방식 결정 (공동),SQLite 기록은 개발용 테스트 데이터라 옮기지 않고 새로 시작(A안) · 백업만 보관 · 관리자 계정만 새로,완료,9 PostgreSQL
+2026-12-10,김하민,Docs,DB · 계정 이름 결정 (공동),DB kimchi_vision · 앱 전용 계정 kimchi_app(슈퍼유저 X) · 새 관리자 admin_pg,완료,9 PostgreSQL
+2026-12-10,김하민,Docs,DB 컬럼 사용 점검 (공동),안 쓰는 컬럼 확인 · Device.last_seen_at · is_connected · AIModel.is_active는 장치 연동 · 모델 교체 대비로 유지 · mart unknown_count는 규칙 v1이라 0,완료,9 PostgreSQL
+2026-12-10,김하민,Docs,Lakehouse 규칙 점검 (공동),03 5장 계층별 저장 · 변환 · 보관 기준과 LakehouseRaw · mart 코드 일치 확인,완료,03 테이블명세서
+2026-12-10,김하민,Done,PR 리뷰 · 머지,8회차 문서 반영(#42) · PostgreSQL 전환(#43) 리뷰 후 머지,완료,PR #42 · #43
+2026-12-10,심준형,Todo,회원가입 아이디 글자 제한,띄어쓰기 · 특수문자 허용 여부 팀 결정 필요,보류,5-2 점검
+2026-12-10,심준형,Todo,심화 최적화 보류 항목,JPEG 재압축 · mart_build_today() · I4 쿼리 1번 더,보류,8 코드 최적화
+2026-12-10,김하민,Todo,로컬 PostgreSQL 준비,pull 후 README 7장 DB 준비대로 설치 · 계정 · .env 생성,예정,PR #43
+2026-12-10,심준형,Todo,10번 비동기,AI 추론 파이프라인 비동기(Redis · Celery),예정,10 AI 추론 파이프라인 비동기
+2026-12-10,심준형,Todo,이전 Todo 남은 것,숨긴 기록 통계 테스트 · README 실행 화면 캡처 · pre-commit · CI,예정,12_09 Todo
