@@ -19,7 +19,7 @@
 | 회원가입 · 로그인 | ID · PW 회원가입, JWT 토큰 로그인 (Access 30분 · Refresh 1일, 만료 시 자동 갱신, 로그아웃 시 Refresh 폐기) | ✅ |
 | AI 검사 | 이미지 업로드 → FastAPI 실제 모델(exp001) 추론 → 판정 · 확신도 · 검출 목록 표시 | ✅ |
 | 검사 기록 저장 | 요청 · 결과 · 검출 상세 · 원본을 한 번에 저장, 실패도 기록, 일별 마트 자동 갱신 | ✅ |
-| 검사 이력 API | 내 기록 목록 · 상세 · 이미지 · 숨김, 관리자는 전체 이력 | ✅ API · 📋 화면 |
+| 검사 이력 API | 내 기록 목록 · 상세 · 이미지 · 숨김, 관리자는 전체 이력 | ✅ API · ✅ 내 이력 화면 `/history/` · 📋 관리자 전체 이력 화면 |
 | 관리자 통계 API | 요약 숫자 · 일별 OK/NG · 이물 종류별 검출 수 | ✅ API · 📋 화면 |
 | 검출 박스 표시 | 이미지 위에 이물 위치 그리기 | 📋 예정 |
 
@@ -165,6 +165,9 @@ uv run python manage.py createsuperuser
 ```bash
 uv run python manage.py test
 ```
+
+- AI 서버 없이 82개가 통과해야 합니다 (2026-12-10 기준). 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
+- `uv` 없이 `pip install -r requirements.txt` 로 설치해도 됩니다 (새 가상환경에서 확인, 06 실행검증 V-DB-13).
 
 ---
 
