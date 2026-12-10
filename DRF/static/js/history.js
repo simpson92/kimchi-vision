@@ -65,6 +65,14 @@ document.addEventListener("DOMContentLoaded", function () {
         return value === null || value === undefined ? "-" : value + "ms";
     }
 
+    // 실패 이유 원문 → 화면용 고정 문구 (원문은 DB · Django admin 에서 확인)
+    // 원문 앞부분은 inspections/services.py 의 job_mark_failed 호출과 같음
+    function getFailReasonText(errorMsg) {
+        if (errorMsg.startsWith("AI 서버 오류")) return "AI 서버에 연결할 수 없어 검사하지 못했습니다.";
+        if (errorMsg.startsWith("결과 저장 오류")) return "검사 결과를 저장하지 못했습니다.";
+        return "검사에 실패했습니다.";
+    }
+
     const STATUS_TEXT = { SUCCESS: "성공", FAILED: "⚠ 실패", PENDING: "⏳ 진행 중" };
     const DECISION_TEXT = { OK: "🟢 OK", NG: "🔴 NG", UNKNOWN: "판정불가" };
 
@@ -252,7 +260,8 @@ document.addEventListener("DOMContentLoaded", function () {
             lines.push(createLabelLineElement("검출", detectionText));
         } else if (job.error_msg) {
             // 실패한 기록은 실패 이유 표시
-            lines.push(createLabelLineElement("실패 이유", job.error_msg));
+            // error_msg 원문에는 내부 서버 주소 · 예외 내용이 들어 있어서 화면에는 고정 문구만 보임
+            lines.push(createLabelLineElement("실패 이유", getFailReasonText(job.error_msg)));
         }
 
         detailInfoBox.replaceChildren(...lines);
@@ -280,7 +289,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const img = new Image();
             img.onload = function () {
-                drawImageWithBoxes(img, job.result ? job.result.detections : []);
+                drawImageWithBoxes(img, job.result ? job.result.detections : null);   // 실패 · 진행 중이면 null
             };
             img.src = currentImageUrl;
         } catch (error) {
@@ -304,7 +313,7 @@ document.addEventListener("DOMContentLoaded", function () {
         ctx.lineWidth = 3 * scale;
         ctx.font = `bold ${14 * scale}px sans-serif`;
 
-        for (const d of detections) {
+        for (const d of detections || []) {
             const [x1, y1, x2, y2] = d.bbox;
             const label = `${d.class_name} ${formatPercent(d.confidence)}`;
 
@@ -323,7 +332,12 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         detailCanvas.style.display = "block";
-        detailImageText.textContent = detections.length === 0 ? "검출된 이물이 없습니다." : "";
+        // 결과가 없는(실패한) 검사를 "이물 없음"으로 보이지 않게 구분
+        if (detections === null) {
+            detailImageText.textContent = "검사가 실패해서 검출 결과가 없습니다.";
+        } else {
+            detailImageText.textContent = detections.length === 0 ? "검출된 이물이 없습니다." : "";
+        }
     }
 
     function closeDetail() {

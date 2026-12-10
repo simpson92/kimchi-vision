@@ -244,3 +244,13 @@ class StatsClassesApiTests(APITestCase):
         self.client.force_authenticate(self.admin)
         res = self.client.get(self.url, {"date_from": "2026-12-04", "date_to": "2026-12-01"})
         self.assertEqual(res.status_code, 400)
+
+
+class DashboardPageTests(TestCase):
+    """화면 view 는 HTML 틀만 줌 — 관리자 확인은 dashboard.js 와 S1~S3 의 IsAdminUser 가 함"""
+
+    def test_대시보드_화면은_로그인_없이_200(self):
+        res = self.client.get("/dashboard/")
+        self.assertEqual(res.status_code, 200)
+        self.assertTemplateUsed(res, "dashboard/dashboard.html")
+        self.assertIn("csrftoken", res.cookies)
