@@ -17,7 +17,7 @@
 | 측정값 (Measure) | `ok_count`, `ng_count`, `unknown_count`, `total_count` |
 | 생성 방식 | 검사 결과를 저장할 때마다 그날 줄을 다시 계산 (`mart_build_for(recorded_at)`, 실시간). 지난 날짜는 `mart_build_daily(날짜)` 로 직접 |
 | 재생성 | 같은 날짜로 다시 부르면 덮어씀 (`update_or_create`) → 몇 번을 다시 돌려도 결과가 같음 |
-| 저장 위치 | 운영 DB 안의 테이블 (SQLite → 나중 PostgreSQL) |
+| 저장 위치 | 운영 DB(PostgreSQL) 안의 테이블 |
 | 활용 | 관리자 통계 API → 화면 그래프 (나중) |
 | 검증 기준 | 마트 `total_count` = 그날 InferenceEvent 행 수, `total = ok + ng + unknown` (DB CHECK 제약) |
 
