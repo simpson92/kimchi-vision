@@ -1,6 +1,6 @@
 # 3. 관리자 통계 API
 
-> 04 API명세서 · 3 / 6 · [목차로](README.md)
+> 03 API명세서 · 3 / 6 · [목차로](README.md)
 
 세 API 모두 쿼리 `date_from` · `date_to` (기본 최근 7일), 응답에 실제 적용한 기간을 함께 돌려줍니다.
 에러: 401 (로그인 안 함), 403 (일반 사용자), 400 (날짜 형식 오류, `date_from` > `date_to`, 366일 초과)
@@ -26,7 +26,7 @@
 }
 ```
 
-| 값 | 계산 (03 테이블명세서 4장) | 원본 |
+| 값 | 계산 (02 DB설계서 8장) | 원본 |
 | --- | --- | --- |
 | job_count · success_count · failed_count | 기간 안의 요청 수 (요청 시각 기준) | InspectionJob |
 | ok_count · ng_count · unknown_count | 마트 합계 (결과 시각 기준) | InspectionMart |
