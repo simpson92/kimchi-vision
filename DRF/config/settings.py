@@ -182,3 +182,25 @@ SIMPLE_JWT = {
 # AI 서버(FastAPI) 주소
 AI_SERVER_URL = "http://127.0.0.1:8001"
 AI_SERVER_TIMEOUT = 15   # 초 (화면 main.js 추론 요청 20초보다 짧게)
+
+
+# 로그 설정 (10회차) : 터미널에 "시간 레벨 [어느 파일] 내용" 모양으로 찍음
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {
+            "format": "%(asctime)s %(levelname)s [%(name)s] %(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "simple",
+        },
+    },
+    "loggers": {
+        "inspections": {"handlers": ["console"], "level": "INFO"},
+        "ai_gateway": {"handlers": ["console"], "level": "INFO"},
+    },
+}

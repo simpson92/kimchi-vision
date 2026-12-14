@@ -1,4 +1,6 @@
+import logging
 import mimetypes
+import time
 
 from django.core.files.storage import default_storage
 from django.http import FileResponse
@@ -20,7 +22,9 @@ from .serializers import (
     JobListInputSerializer,    # I2 목록 쿼리 검사 
     JobListOutputSerializer,         # I2 목록 한 줄 
 )
-from .services import InspectionError, inspection_run   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
+from .services import InspectionError, inspection_run, to_elapsed_ms   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
+
+logger = logging.getLogger(__name__)
 
 
 @ensure_csrf_cookie
@@ -74,6 +78,8 @@ def job_create(request):
     - 결과는 DB 에 저장됩니다 : InspectionJob → InferenceEvent → DetectionResult · LakehouseRaw
       (흐름은 inspections/services.py 의 inspection_run 참고)
     """
+    start = time.perf_counter()
+    logger.info("event=request_received user_id=%s", request.user.pk)
 
     # 1️⃣ 요청 검사 (이미지가 아니거나 10MB 초과면 여기서 400, DB 에는 아무것도 안 남음)
     serializer = InspectionRunInputSerializer(data=request.data)
@@ -86,12 +92,22 @@ def job_create(request):
     try:
         job, event, image, result = inspection_run(request.user, image_file)
     except InspectionError as error:
+        logger.warning(
+            "event=response_sent job_id=%s status=%s duration_ms=%s",
+            error.job.pk, error.status_code, to_elapsed_ms(start),
+        )
+    
         return Response(
             {"detail": error.message, "job_id": error.job.pk},
             status=error.status_code,
         )
 
     # 3️⃣ 결과 반환 (화면이 쓰던 값은 그대로 + 저장된 기록 번호 추가)
+    logger.info(
+        "event=response_sent job_id=%s status=200 duration_ms=%s",
+        job.pk, to_elapsed_ms(start),
+    )
+    
     return Response(
         {
             "file_name": image_file.name,
