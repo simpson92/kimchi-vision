@@ -127,16 +127,29 @@ def inspection_run(user, image_file):
     # 1️⃣ 요청부터 기록 : AI 가 실패해도 "요청이 들어왔었다"는 사실은 남아야 함
     img_path, sha256 = upload_create(image_file)
     job = InspectionJob.objects.create(user=user, img_path=img_path)
+    logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
 
     # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
+    ai_start = time.perf_counter()
+    logger.info("event=ai_request_start job_id=%s", job.pk)
     try:
         image = upload_open(image_file)
-        result = ai_server_predict(image)
+        result = ai_server_predict(image, job_id=job.pk)
     except AIServerError as error:
+        logger.error(
+            "event=ai_request_failed job_id=%s duration_ms=%s error=%s",
+            job.pk, to_elapsed_ms(ai_start), error,
+        )
         job_mark_failed(job, f"AI 서버 오류: {error}", start)
         raise InspectionError(job, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.", 503) from error
 
+    logger.info(
+        "event=ai_response job_id=%s duration_ms=%s inference_ms=%s detections=%s",
+        job.pk, to_elapsed_ms(ai_start), result["inference_ms"], len(result["detections"]),
+    )
+
     # 3️⃣ 결과 저장 : 하나라도 실패하면 전부 취소(rollback) → 반쪽짜리 기록이 남지 않음
+    db_start = time.perf_counter()
     try:
         with transaction.atomic():
             ai_model = ai_model_get_or_create(result["model"])
@@ -186,10 +199,19 @@ def inspection_run(user, image_file):
         job_mark_failed(job, f"결과 저장 오류: {error}", start)
         raise InspectionError(job, "검사 결과를 저장하지 못했습니다.", 500) from error
 
+    logger.info(
+        "event=db_saved job_id=%s duration_ms=%s event_id=%s detections=%s",
+        job.pk, to_elapsed_ms(db_start), event.event_id, len(detections),
+    )
+
     # 4️⃣ 오늘 마트 갱신 (실패해도 검사 자체는 성공이므로 로그만 남김)
     try:
         mart_build_for(event.recorded_at)
     except Exception:
         logger.exception("마트 갱신 실패 (event=%s)", event.event_id)
 
+    logger.info(
+        "event=job_done job_id=%s status=%s duration_ms=%s",
+        job.pk, job.status, to_elapsed_ms(start),
+    )
     return job, event, image, result

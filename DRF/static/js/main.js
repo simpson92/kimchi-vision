@@ -158,6 +158,8 @@ document.addEventListener("DOMContentLoaded", function () {
         inferBtn.disabled = true;
         inferBtn.textContent = "추론 중...";
         renderMessage("AI 추론 중입니다...");
+        const clickStart = performance.now();
+        console.info(`[inspection] event=infer_clicked file_name=${file.name}`);
 
         try {
             const formData = new FormData();
@@ -166,9 +168,12 @@ document.addEventListener("DOMContentLoaded", function () {
             // FormData 를 보내면 axios 가 multipart/form-data
             // 추론만 20초 : Django 가 AI 서버를 15초 기다리므로(settings.AI_SERVER_TIMEOUT) 그보다 길게
             const response = await api.post("/inspections/api/jobs/", formData, { timeout: 20000 });
+            console.info(`[inspection] event=response_received job_id=${response.data.job_id} status=${response.status} duration_ms=${Math.round(performance.now() - clickStart)}`);
 
             renderInspectionResult(response.data);
+            console.info(`[inspection] event=result_rendered job_id=${response.data.job_id} duration_ms=${Math.round(performance.now() - clickStart)}`);
         } catch (error) {
+            console.warn(`[inspection] event=response_failed job_id=${error.response?.data?.job_id} status=${error.response?.status} duration_ms=${Math.round(performance.now() - clickStart)}`);
             console.error("AI 추론 실패:", error.response?.data || error);
             renderMessage("추론 실패: " + getErrorMessage(error), "error-text");
         } finally {

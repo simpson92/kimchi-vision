@@ -25,7 +25,7 @@ def upload_open(image_file):
     return image.convert("RGB")
 
 
-def ai_server_predict(image):
+def ai_server_predict(image, job_id=None):
     """
     [AI 분석] FastAPI 서버(AI/)에 이미지를 보내고 결과를 받음
 
@@ -54,6 +54,7 @@ def ai_server_predict(image):
         response = requests.post(
             f"{settings.AI_SERVER_URL}/predict",
             files={"image": ("image.jpg", buffer, "image/jpeg")},
+            headers={"X-Job-Id": str(job_id)} if job_id else {},
             timeout=settings.AI_SERVER_TIMEOUT,
         )
         response.raise_for_status()
