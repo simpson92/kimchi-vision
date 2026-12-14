@@ -1,6 +1,6 @@
-# 6. Data Mart 테이블 명세
+# 7. Data Mart 테이블 명세
 
-> 03 테이블명세서 · 6 / 8 · [목차로](README.md)
+> 02 DB설계서 · 7 / 9 · [목차로](README.md)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -23,8 +23,8 @@
 
 교과와의 관계
 - 교과의 기본 마트(`mart_daily`)와 같은 형태입니다: **날짜별 1줄, 판정별 건수**.
-- 교과의 `task`(검사 종류) 컬럼은 두지 않았습니다. 이 서비스의 검사 종류가 김치 이물 검사 하나뿐이기 때문입니다. (02 ERD 2장 ②)
-- 실패 건수는 마트에 넣지 않습니다. 실패한 요청에는 결과(InferenceEvent)가 없기 때문입니다. 실패율은 InspectionJob 에서 셉니다. (03 테이블명세서 4장)
+- 교과의 `task`(검사 종류) 컬럼은 두지 않았습니다. 이 서비스의 검사 종류가 김치 이물 검사 하나뿐이기 때문입니다. (02 DB설계서 1-2절 ②)
+- 실패 건수는 마트에 넣지 않습니다. 실패한 요청에는 결과(InferenceEvent)가 없기 때문입니다. 실패율은 InspectionJob 에서 셉니다. (02 DB설계서 8장)
 
 ## 컬럼 명세
 
@@ -69,8 +69,8 @@ InferenceEvent.objects.filter(recorded_at__gte=start, recorded_at__lt=end).aggre
 | 이물 종류별 검출 수 | `DetectionResult.objects.values("class_name").annotate(n=Count("id"))` |
 | 장치 · 모델별 검사 수 | `InferenceEvent.objects.values("device__name", "ai_model__name", "ai_model__version").annotate(n=Count("id"))` |
 
-`KST = zoneinfo.ZoneInfo("Asia/Seoul")` · 계산 규칙은 03 테이블명세서 4장을 따릅니다. 이런 통계가 자주 필요해지면 장치별 · 이물 종류별 마트를 추가합니다.
+`KST = zoneinfo.ZoneInfo("Asia/Seoul")` · 계산 규칙은 02 DB설계서 8장을 따릅니다. 이런 통계가 자주 필요해지면 장치별 · 이물 종류별 마트를 추가합니다.
 
 ---
 
-[← 5. Lakehouse 데이터 명세](05_Lakehouse데이터명세.md) · [목차](README.md) · [7. 데이터 매핑 정의 →](07_데이터매핑정의.md)
+[← 6. Lakehouse 데이터 명세](06_Lakehouse데이터명세.md) · [목차](README.md) · [8. KPI 정의 →](08_KPI정의.md)

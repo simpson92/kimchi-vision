@@ -1,13 +1,13 @@
 # 2. 업무 API 상세 명세
 
-> 04 API명세서 · 2 / 6 · [목차로](README.md)
+> 03 API명세서 · 2 / 6 · [목차로](README.md)
 
 ## 공통 규칙
 
 | 항목 | 규칙 |
 | --- | --- |
 | 주소 규칙 | `/{그 기능을 맡은 앱}/api/{자원}/` — 지금 쓰는 규칙 그대로 (`/accounts/api/login/`, `/inspections/api/jobs/`). `/api/v1/` 로 옮기지 않음 |
-| 인증 | 화면은 JWT: 헤더 `Authorization: Bearer <access>` (Access 30분 · Refresh 1일). 세션(`sessionid` 쿠키)은 Admin · 개발용으로 함께 유지. 인증 순서 JWT → 세션. 자세한 내용은 04 API명세서 4장 |
+| 인증 | 화면은 JWT: 헤더 `Authorization: Bearer <access>` (Access 30분 · Refresh 1일). 세션(`sessionid` 쿠키)은 Admin · 개발용으로 함께 유지. 인증 순서 JWT → 세션. 자세한 내용은 03 API명세서 4장 |
 | CSRF | 세션으로 인증한 POST · DELETE 는 `X-CSRFToken` 헤더 필수 (메인 화면이 `csrftoken` 쿠키를 심어 줌, `static/js/api.js` 가 자동으로 붙임). JWT 로 인증한 요청은 CSRF 검사 없음 |
 | 요청 · 응답 형식 | JSON. 검사 실행만 `multipart/form-data` (이미지 파일) |
 | 시간 | 응답은 한국시간 ISO 8601 (`2026-12-04T11:02:31+09:00`). DB 저장은 UTC |

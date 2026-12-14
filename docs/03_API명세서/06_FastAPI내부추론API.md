@@ -1,6 +1,6 @@
 # 6. FastAPI 내부 추론 API (AI 서버)
 
-> 04 API명세서 · 6 / 6 · [목차로](README.md)
+> 03 API명세서 · 6 / 6 · [목차로](README.md)
 
 브라우저가 아니라 **Django 서버(`ai_gateway`)만 호출하는 내부 API** 입니다. 브라우저 → DRF 업무 API(I1 검사 실행)는 2장 그대로이고, I1 안에서 Django 가 이 API 를 부릅니다.
 
@@ -90,7 +90,7 @@ FastAPI 는 Django 만 부르기 때문에, 사용자에게는 I1 의 응답으�
 | FastAPI 가 400 · 413 · 500 | `raise_for_status()` → `AIServerError` | Job `FAILED`, `error_msg` 에 상태 코드 | 503 |
 | 응답 JSON 모양이 다름 | `KeyError` 등 → `AIServerError` | Job `FAILED`, `error_msg` "AI 서버 응답 형식이 다릅니다 …" | 503 |
 
-- 사용자에게는 503 하나로 안내하고, **원인은 `InspectionJob.error_msg` 로 구분**합니다. 어느 경우든 `InferenceEvent` 를 만들지 않으므로 OK/NG 로 저장되지 않습니다(06 실행검증 V5).
+- 사용자에게는 503 하나로 안내하고, **원인은 `InspectionJob.error_msg` 로 구분**합니다. 어느 경우든 `InferenceEvent` 를 만들지 않으므로 OK/NG 로 저장되지 않습니다(05 실행검증및연결도 V5).
 - 브라우저 쪽 이미지 · 10MB 검사는 Django(`InspectionRunInputSerializer`)가 먼저 하므로, 보통 FastAPI 400 · 413 까지 가지 않습니다.
 
 ---
