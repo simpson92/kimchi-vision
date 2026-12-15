@@ -34,7 +34,7 @@ KPI ID 는 이 표에 생긴 순서대로 붙이고, 다른 문서에서는 `KPI
 | --- | --- |
 | 분모가 0 | 0% 가 아니라 **N/A (계산 불가)** 로 표시 |
 | 불량률의 분모 | 판정이 난 건수(OK + NG). 실패한 요청 · UNKNOWN 은 넣지 않음 |
-| 실패율의 분모 | 끝난 요청 수(SUCCESS + FAILED). 아직 진행 중인 PENDING 은 빼고 계산 |
+| 실패율의 분모 | 끝난 요청 수(SUCCESS + FAILED). 아직 진행 중인 PENDING · RUNNING 은 빼고 계산 |
 | 처리 시간 | `duration_ms` 는 DRF 가 잰 **요청 전체 시간**(이미지 저장 + AI 호출 + DB 저장). 모델 추론만의 시간은 `lakehouseraw.raw_payload["inference_ms"]` |
 | 날짜 기준 | DB는 UTC 저장 → 일별 통계는 **한국시간(Asia/Seoul)으로 바꾼 뒤** 날짜를 자름. 마트는 `mart_build_daily()` 가 이미 한국 날짜로 집계 |
 | 결과 날짜 vs 요청 날짜 | 마트는 결과 기록 시각(`recorded_at`) 기준, 실패율은 요청 시각(`requested_at`) 기준 |

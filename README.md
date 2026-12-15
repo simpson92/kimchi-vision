@@ -17,7 +17,7 @@
 | 기능 | 설명 | 상태 |
 | --- | --- | --- |
 | 회원가입 · 로그인 | ID · PW 회원가입, JWT 토큰 로그인 (Access 30분 · Refresh 1일, 만료 시 자동 갱신, 로그아웃 시 Refresh 폐기) | ✅ |
-| AI 검사 | 이미지 업로드 → FastAPI 실제 모델(exp001) 추론 → 판정 · 확신도 · 검출 목록 표시 | ✅ |
+| AI 검사 | 이미지 업로드 → 바로 접수(202) → Celery Worker 가 FastAPI 실제 모델로 추론 → 화면이 상태를 확인해 판정 · 확신도 · 검출 목록 표시 (비동기, 2026-12-15) | ✅ |
 | 검사 기록 저장 | 요청 · 결과 · 검출 상세 · 원본을 한 번에 저장, 실패도 기록, 일별 마트 자동 갱신 | ✅ |
 | 검사 이력 API | 내 기록 목록 · 상세 · 이미지 · 숨김, 관리자는 전체 이력 | ✅ API · ✅ 내 이력 화면 `/history/` · 📋 관리자 전체 이력 화면 |
 | 관리자 통계 API | 요약 숫자 · 일별 OK/NG · 이물 종류별 검출 수 | ✅ API · 📋 화면 |
@@ -53,6 +53,7 @@
 | AI 서버 | FastAPI, Uvicorn, Ultralytics YOLO11, PyTorch |
 | 화면 | Django Template, HTML · CSS · JavaScript, axios |
 | DB | PostgreSQL 18 (드라이버 psycopg 3) — 2026-12-10 SQLite 에서 전환 |
+| 비동기 처리 | Redis 8 (작업 대기열) · Celery 5.7 (Worker) — 2026-12-15 |
 | 패키지 관리 | uv |
 | 개발 환경 | Windows + WSL2 (Ubuntu), VSCode, Git · GitHub |
 
@@ -61,13 +62,17 @@
 ```mermaid
 flowchart LR
     U["브라우저<br/>HTML · JS (api.js)"] -->|"JWT Bearer<br/>:8000"| D["Django · DRF<br/>accounts · inspections · dashboard"]
-    D -->|"ai_gateway<br/>POST /predict"| A["FastAPI · AI 서버<br/>YOLO11 (:8001)"]
-    A -->|"검출 결과 JSON"| D
+    D -->|"작업 등록<br/>job_id"| R[("Redis<br/>작업 대기열 (:6379)")]
+    R -->|"작업 꺼냄"| W["Celery Worker<br/>inspection_run_task"]
+    W -->|"ai_gateway<br/>POST /predict"| A["FastAPI · AI 서버<br/>YOLO11 (:8001)"]
+    A -->|"검출 결과 JSON"| W
     D -->|"ORM"| DB[("PostgreSQL<br/>운영 테이블 · 원본 · 마트")]
+    W -->|"ORM 결과 저장"| DB
     D -->|"이미지 파일"| M["media/uploads/"]
 ```
 
-- Django 만 DB 에 저장하고 판정(OK / NG)을 내립니다. FastAPI 는 추론만 합니다.
+- Django(웹 요청은 Django, 검사 실행은 같은 코드를 쓰는 Celery Worker)만 DB 에 저장하고 판정(OK / NG)을 내립니다. FastAPI 는 추론만 합니다.
+- 검사 버튼을 누르면 Django 는 접수만 하고 바로 202 를 돌려줍니다. 화면은 1초마다 상태(I3)를 확인합니다. ([05 실행검증및연결도 3장](docs/05_실행검증및연결도/03_Redis_Celery비동기검증.md))
 - FastAPI 는 `127.0.0.1` 로만 열어 Django 만 호출합니다.
 - 데이터는 원본(Bronze) → 운영 테이블(Silver) → 일별 마트(Gold) 로 쌓입니다. ([02 DB설계서 6장](docs/02_DB설계서/06_Lakehouse데이터명세.md))
 
@@ -91,9 +96,9 @@ kimchi-vision/
 │   ├── reference/                개발 과정 참고 문서 (공통개발규약.md)
 │   └── daily_csv/                팀 일일 작업 기록
 ├── DRF/                          Django 웹 서버 (:8000)
-│   ├── config/                   settings.py · urls.py
+│   ├── config/                   settings.py · urls.py · celery.py (Celery 앱)
 │   ├── accounts/                 회원가입 · 로그인 · JWT
-│   ├── inspections/              검사 화면 · 추론 API · 검사 기록 (services.py 에 검사 흐름)
+│   ├── inspections/              검사 화면 · 검사 API · 검사 기록 (services.py 에 검사 흐름, tasks.py 에 Celery 작업)
 │   ├── ai_gateway/               FastAPI 호출 통로
 │   ├── dashboard/                원본 · 마트 · 관리자 통계
 │   ├── templates/                base.html · inspections/main.html
@@ -112,8 +117,9 @@ kimchi-vision/
 
 | 구분 | 지금까지 결과 | 자세히 |
 | --- | --- | --- |
-| 웹 · API 검증 | 자동 테스트 82개 통과 (AI 서버 없이, PostgreSQL, 2026-12-10) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
+| 웹 · API 검증 | 자동 테스트 84개 통과 (AI 서버 · Redis 없이, PostgreSQL, 2026-12-15) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
 | AI 서빙 | 실제 모델(exp001) 추론 연결, AI 서버 장애 시 503 안내 + 검사 실패(`FAILED`) 기록 | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
+| 비동기 처리 | 버튼 → 첫 응답 **2166 ms → 28 ms** (접수만 하고 응답). 전체 완료 시간은 약 2.1초로 같음 (AI 추론 시간은 그대로). Worker · Redis · FastAPI 가 멈춰도 실패 기록 · 안내 (V-ASYNC-01 ~ 08) | [05 실행검증및연결도 3장](docs/05_실행검증및연결도/03_Redis_Celery비동기검증.md) |
 | AI 모델 성능 | 작성 예정 (Precision · Recall · mAP · 미탐률 · 추론 시간) | [07 AI실험및성능개선보고서](docs/07_AI실험및성능개선보고서.md) |
 | 시스템 최적화 | 작성 예정 (응답시간 · 처리량 · 오류율 전후 비교) | [08 시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) |
 
@@ -130,11 +136,11 @@ kimchi-vision/
 
 ## 6. 프로젝트 실행 방법
 
-검사를 하려면 **PostgreSQL 과 두 서버(FastAPI · Django)를 모두** 켜야 합니다. 터미널을 2개 열어 각 서버를 실행합니다.
+검사를 하려면 **PostgreSQL · Redis 와 세 프로그램(FastAPI · Django · Celery Worker)을 모두** 켜야 합니다. 터미널을 3개 열어 FastAPI · Django · Worker 를 각각 실행합니다.
 
 ### 준비
 
-- Python 3.12 이상, [uv](https://docs.astral.sh/uv/), PostgreSQL 18 (WSL Ubuntu 기준 아래 "DB 준비")
+- Python 3.12 이상, [uv](https://docs.astral.sh/uv/), PostgreSQL 18 (WSL Ubuntu 기준 아래 "DB 준비"), Redis (아래 "Redis 준비")
 - 모델 가중치 `final_best.pt` 를 아래 위치에 넣기 (`.pt` 는 NDA 라 Git 에 없음)
 
 ```
@@ -188,8 +194,24 @@ cp .env.example .env
 | `DB_PASSWORD` | (각자) | 계정 비밀번호 |
 | `DB_HOST` | `127.0.0.1` | DB 서버 주소 |
 | `DB_PORT` | `5432` | DB 서버 포트 |
+| `CELERY_BROKER_URL` | `redis://127.0.0.1:6379/0` | 작업 대기열(Redis) 주소 |
 
 데이터: 2026-12-10 전환 때 SQLite 기록은 옮기지 않고 **새로 시작**했습니다 (개발용 테스트 데이터, 05 실행검증및연결도 2장). 전환 전 SQLite DB · `media/` 는 레포 밖 백업과 Git 태그 `before-postgresql` 로 보관합니다. 새 DB 에서는 관리자 계정(`createsuperuser`)과 일반 계정(화면 회원가입)을 다시 만듭니다.
+
+### Redis 준비 (작업 대기열, 처음 한 번)
+
+```bash
+sudo apt install -y redis-server
+```
+```bash
+sudo service redis-server start
+```
+```bash
+redis-cli ping
+```
+
+- `PONG` 이 나오면 켜진 것입니다. `127.0.0.1` 에만 열립니다(기본 설정 `bind 127.0.0.1 ::1`).
+- WSL 을 다시 켜면 PostgreSQL 처럼 `sudo service redis-server start` 를 다시 합니다. Redis 가 꺼져 있으면 검사 버튼에 503 "검사 요청을 접수하지 못했습니다" 가 나오고 실패로 기록됩니다.
 
 ### AI 서버 (FastAPI, 8001)
 
@@ -237,13 +259,25 @@ uv run python manage.py runserver
 uv run python manage.py createsuperuser
 ```
 
+### Celery Worker (검사 실행, 새 터미널)
+
+```bash
+cd DRF
+```
+```bash
+uv run celery -A config worker -l info
+```
+
+- `celery@… ready.` 가 나오고 `[tasks]` 에 `inspections.tasks.inspection_run_task` 가 보이면 준비 완료입니다.
+- Worker 가 꺼져 있으면 검사는 "대기 중"으로 남았다가 Worker 를 켜면 처리됩니다. `tasks.py` · `services.py` 를 고쳤으면 Worker 를 껐다 켭니다 (`Ctrl+C` 후 다시 실행).
+
 ### 테스트
 
 ```bash
 uv run python manage.py test
 ```
 
-- AI 서버 없이 82개가 통과해야 합니다 (2026-12-10 기준, PostgreSQL). PostgreSQL 은 켜져 있어야 합니다. 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
+- AI 서버 · Redis · Worker 없이 84개가 통과해야 합니다 (2026-12-15 기준, PostgreSQL). PostgreSQL 은 켜져 있어야 합니다. 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
 - `uv` 없이 `pip install -r requirements.txt` 로 설치해도 됩니다 (새 가상환경에서 확인, 05 실행검증및연결도 V-DB-13).
 
 ---
