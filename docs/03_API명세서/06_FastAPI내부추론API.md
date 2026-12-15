@@ -6,8 +6,8 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 서버 | `AI/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음) |
-| 호출 주체 | `DRF/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(15초). 10회차부터 Django 웹 요청이 아니라 **Celery Worker** 가 부름 (`DRF/config/settings.py`) |
+| 서버 | `AI/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음). Docker 실행 때는 `fastapi` 컨테이너 `http://fastapi:8001` (PC 에는 `127.0.0.1:8001` 로만 엶, 11회차). 주소 · 입출력은 같음 |
+| 호출 주체 | `DRF/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL`(환경변수, 기본 `http://127.0.0.1:8001`, Docker `http://fastapi:8001`) · `AI_SERVER_TIMEOUT`(15초). 10회차부터 Django 웹 요청이 아니라 **Celery Worker** 가 부름 (`DRF/config/settings.py`) |
 | 기능 ID | F-04&nbsp;~&nbsp;F-08&nbsp;AI&nbsp;검사&nbsp;(파일&nbsp;불러오기&nbsp;~&nbsp;원본&nbsp;이미지&nbsp;보관) |
 | API ID | I1&nbsp;검사&nbsp;접수 (`POST /inspections/api/jobs/`) |
 | 인증 | 없음 (로컬 내부 호출로 제한. 사용자 인증 · 권한은 Django 가 I1 에서 확인) |
