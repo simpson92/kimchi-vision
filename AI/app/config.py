@@ -13,7 +13,7 @@ AI_DIR = Path(__file__).resolve().parent.parent      # a_z/AI
 REPO_DIR = AI_DIR.parent                             # a_z
 
 DEFAULT_MODEL_PATH = (
-    REPO_DIR / "kimchi" / "detection-model" / "models" / "final" / "final_best.pt"
+    REPO_DIR / "kimchi" / "detection-model" / "models" / "bundle" / "bundle02_B_best.pt"
 )
 
 # 환경변수 MODEL_PATH 가 있으면 그 경로를 사용 (나중에 k8s 배포할 때 편함)
@@ -22,7 +22,7 @@ MODEL_PATH = Path(os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH))
 # 모델 이름 · 버전 (DRF 의 AIModel 테이블에 name + version 으로 기록됩니다)
 # 새로 학습한 모델로 바꾸면 MODEL_VERSION 만 바꾸면 DB 에 새 버전이 자동 등록됩니다.
 MODEL_BASE_NAME = "kimchi-yolo11"
-MODEL_VERSION = "exp001"
+MODEL_VERSION = "bundle02_B"
 
 # 화면/응답에 보여줄 모델 이름 (예: kimchi-yolo11-exp001)
 MODEL_NAME = f"{MODEL_BASE_NAME}-{MODEL_VERSION}"
@@ -36,6 +36,7 @@ except ValueError:
 # ------------------------------------------------------------
 # 추론 설정 (detection-model README 의 Final Model 기준)
 # ------------------------------------------------------------
+ROI_CFG_PATH = Path(os.getenv("ROI_CFG_PATH", AI_DIR / "configs" / "roi.yaml"))
 IMGSZ = 1280   # exp001 은 1280 으로 학습 · 평가했으므로 반드시 같은 값
 CONF = 0.25    # 팀 평가 기준 conf
 

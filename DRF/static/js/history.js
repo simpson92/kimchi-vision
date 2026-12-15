@@ -73,7 +73,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return "검사에 실패했습니다.";
     }
 
-    const STATUS_TEXT = { SUCCESS: "성공", FAILED: "⚠ 실패", PENDING: "⏳ 진행 중" };
+    const STATUS_TEXT = { SUCCESS: "성공", FAILED: "⚠ 실패", PENDING: "⏳ 대기 중", RUNNING: "⏳ 진행 중" };
     const DECISION_TEXT = { OK: "🟢 OK", NG: "🔴 NG", UNKNOWN: "판정불가" };
 
     // 표 칸 하나 만들기
@@ -188,7 +188,7 @@ document.addEventListener("DOMContentLoaded", function () {
             rowDeleteBtn.className = "btn btn-small icon-btn";
             rowDeleteBtn.textContent = "🗑";
             rowDeleteBtn.title = "기록 삭제";
-            rowDeleteBtn.disabled = job.status === "PENDING";   // 진행 중은 삭제 불가
+            rowDeleteBtn.disabled = job.status === "PENDING" || job.status === "RUNNING";   // 대기 · 진행 중은 삭제 불가
             rowDeleteBtn.addEventListener("click", function (e) {
                 e.stopPropagation();
                 deleteJob(job.job_id);
@@ -265,7 +265,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         detailInfoBox.replaceChildren(...lines);
-        deleteBtn.disabled = job.status === "PENDING";
+        deleteBtn.disabled = job.status === "PENDING" || job.status === "RUNNING";
         detailBox.style.display = "block";
         detailBox.scrollIntoView({ behavior: "smooth", block: "start" });
     }
