@@ -113,12 +113,10 @@ def job_mark_failed(job, message, start):
 
 def inspection_run(user, image_file):
     """
-    [검사 실행] 이미지 1장 → 검사 기록 저장까지
+    [검사 실행 · 동기] 이미지 1장 → 검사 기록 저장까지 (요청이 끝날 때까지 기다림)
 
     1. 이미지 저장 + 검사 요청(Job) 기록 ... PENDING
-    2. AI 서버 호출 .......................... 실패하면 FAILED (+ error_msg) 로 남기고 InspectionError
-    3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
-    4. 오늘 마트 갱신
+    2~4. AI 호출 · 결과 저장 · 마트 ........ inspection_run_ai (Worker 도 같은 함수를 씀)
 
     반환 : (job, event, image, result)
     """
@@ -129,6 +127,24 @@ def inspection_run(user, image_file):
     job = InspectionJob.objects.create(user=user, img_path=img_path)
     logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
 
+    event, image, result = inspection_run_ai(job, image_file, image_file.name, sha256, start)
+    return job, event, image, result
+
+
+def inspection_run_ai(job, image_file, file_name, sha256, start):
+    """
+    [AI 호출 + 결과 저장] 이미 만들어진 Job 하나를 끝까지 처리
+
+    - 동기(inspection_run) · 비동기(Worker) 가 같이 씀 → 저장 규칙이 한 곳에만 있음
+    - image_file : 업로드 파일 또는 저장된 파일 (둘 다 seek · read 가능)
+    - start : 처리 시간(duration_ms) 계산 기준
+
+    2. AI 서버 호출 .......................... 실패하면 FAILED (+ error_msg) 로 남기고 InspectionError
+    3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
+    4. 오늘 마트 갱신
+
+    반환 : (event, image, result)
+    """
     # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
     ai_start = time.perf_counter()
     logger.info("event=ai_request_start job_id=%s", job.pk)
@@ -161,7 +177,7 @@ def inspection_run(user, image_file):
                 ai_model=ai_model,
                 device=device,
                 decision=inspection_decide(result),
-                file_name=image_file.name[:255],
+                file_name=file_name[:255],
                 detection_count=len(detections),
                 # 박스가 없으면 "최고 확신도"가 없으므로 NULL (AI 서버는 0.0 을 줌)
                 confidence=result["confidence"] if result["is_defect"] else None,
@@ -184,7 +200,7 @@ def inspection_run(user, image_file):
             lakehouse_raw_create(
                 event=event,
                 device=device,
-                object_uri=img_path,
+                object_uri=job.img_path,
                 file_sha256=sha256,
                 payload=result,
             )
@@ -214,7 +230,7 @@ def inspection_run(user, image_file):
         "event=job_done job_id=%s status=%s duration_ms=%s",
         job.pk, job.status, to_elapsed_ms(start),
     )
-    return job, event, image, result
+    return event, image, result
 
 
 # ─────────────────────────────────────────────
