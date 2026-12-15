@@ -187,8 +187,8 @@ def job_hide(request, job):
     if job.is_hidden:
         raise NotFound("검사 기록을 찾을 수 없습니다.")
 
-    # 3️⃣ 아직 진행 중인 검사 → 409 Conflict (지금 상태와 충돌)
-    if job.status == InspectionJob.Status.PENDING:
+    # 3️⃣ 아직 진행 중인 검사(대기 · 실행 중) → 409 Conflict (지금 상태와 충돌)
+    if job.status in (InspectionJob.Status.PENDING, InspectionJob.Status.RUNNING):
         return Response({"detail": "진행 중인 검사는 삭제할 수 없습니다."}, status=status.HTTP_409_CONFLICT)
 
     # 4️⃣ 숨김 처리 — update_fields : 이 칸만 UPDATE (다른 칸은 건드리지 않음)
