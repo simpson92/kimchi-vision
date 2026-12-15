@@ -70,6 +70,8 @@ document.addEventListener("DOMContentLoaded", function () {
     function getFailReasonText(errorMsg) {
         if (errorMsg.startsWith("AI 서버 오류")) return "AI 서버에 연결할 수 없어 검사하지 못했습니다.";
         if (errorMsg.startsWith("결과 저장 오류")) return "검사 결과를 저장하지 못했습니다.";
+        if (errorMsg.startsWith("작업 등록 실패")) return "검사 요청을 접수하지 못했습니다.";
+        if (errorMsg.startsWith("작업 실행 오류")) return "검사 중 오류가 발생했습니다.";
         return "검사에 실패했습니다.";
     }
 

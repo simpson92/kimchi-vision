@@ -138,9 +138,10 @@ erDiagram
         bigint id PK
         bigint user_id FK "NULL"
         bigint ai_model_id FK "NULL"
-        varchar status "PENDING / SUCCESS / FAILED"
+        varchar status "PENDING / RUNNING / SUCCESS / FAILED"
         varchar img_path
         datetime requested_at
+        datetime started_at "NULL"
         int duration_ms "NULL"
         text error_msg "NULL"
     }

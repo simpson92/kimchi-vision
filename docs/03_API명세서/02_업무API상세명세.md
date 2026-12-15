@@ -27,30 +27,26 @@
 
 - 401 = 로그인 필요 (토큰 없음 · 만료 · 잘못됨), 403 = 로그인했지만 권한 없음
 
-## I1. 검사 실행 — 지금과 같음
+## I1. 검사 접수 (비동기)
 
 `POST /inspections/api/jobs/` · `multipart/form-data` · `image` (이미지, 10MB 이하)
 
+검사를 기다리지 않고 **접수 번호만 바로** 돌려줍니다. 실제 검사(FastAPI 추론 + 저장)는 Celery Worker 가 따로 하고, 결과는 I3 로 확인합니다. (2026-12-15 10회차, 이전에는 200 + 결과를 한 번에 돌려줌)
+
 ```json
-// 200
-{
-  "file_name": "김치 사진 1.jpg", "width": 1920, "height": 1080,
-  "is_defect": true,
-  "detections": [{"class_id": 3, "label": "insect", "confidence": 0.91, "bbox": [120.0, 80.0, 180.0, 140.0]}],
-  "confidence": 0.91,
-  "model_name": "kimchi-yolo11-exp001",
-  "model": {"name": "kimchi-yolo11", "version": "exp001", "weights_path": "...", "imgsz": 1280, "conf_threshold": 0.25},
-  "inference_ms": 85.3,
-  "job_id": 12, "event_id": "evt_3f2a…", "decision": "NG"
-}
+// 202 Accepted
+{"job_id": 22, "status": "PENDING"}
 ```
 
 | 상태 코드 | 경우 | 응답 |
 | --- | --- | --- |
+| 202 | 접수됨 (이미지 저장 + 요청 `PENDING` + Redis 등록까지 끝남) | `{"job_id": 22, "status": "PENDING"}` |
 | 400 | 이미지가 아님 · 10MB 초과 (아무것도 저장 안 함) | `{"image": ["..."]}` |
 | 401 | 로그인 안 함 | `{"detail": "..."}` |
-| 500 | 결과 저장 실패 (요청은 FAILED 로 남음) | `{"detail": "검사 결과를 저장하지 못했습니다.", "job_id": 12}` |
-| 503 | AI 서버 연결 실패 · 오류 (요청은 FAILED 로 남음) | `{"detail": "AI 서버에 연결할 수 없습니다. ...", "job_id": 12}` |
+| 503 | 작업 대기열(Redis)에 등록 실패 (요청은 FAILED 로 남음, `error_msg` "작업 등록 실패: …") | `{"detail": "검사 요청을 접수하지 못했습니다. 잠시 후 다시 시도해주세요.", "job_id": 17}` |
+
+- AI 서버 꺼짐 · 결과 저장 실패는 **접수 뒤 Worker 에서** 일어나므로 I1 은 202 를 주고, 요청이 `FAILED` 로 바뀝니다. 화면은 I3 에서 `FAILED` 를 보고 실패 문구를 띄웁니다.
+- 화면의 상태 확인: I1 202 → 1초마다 I3 → `status` 가 `SUCCESS` · `FAILED` 가 되면 멈춤. 최대 60번(약 1분), 넘으면 "검사 이력에서 확인" 안내.
 
 ## I2. 검사 이력 목록
 
@@ -59,7 +55,7 @@
 | 쿼리 | 값 | 기본 | 권한 | 설명 |
 | --- | --- | --- | --- | --- |
 | `date_from` · `date_to` | `YYYY-MM-DD` | 최근 7일 | 로그인 | **요청 시각**(`requested_at`)의 한국 날짜 |
-| `status` | `PENDING` · `SUCCESS` · `FAILED` | 전체 | 로그인 | 작업 상태 |
+| `status` | `PENDING` · `RUNNING` · `SUCCESS` · `FAILED` | 전체 | 로그인 | 작업 상태 |
 | `decision` | `OK` · `NG` · `UNKNOWN` | 전체 | 로그인 | 판정 (주면 실패 · 진행 중 기록은 빠짐) |
 | `page` | 1, 2, … | 1 | 로그인 | 20개씩 |
 | `scope` | `all` | (없음 = 내 것) | **관리자** | 모든 사용자 기록 |
@@ -137,6 +133,7 @@
   }
 }
 // 실패한 검사 : "status": "FAILED", "error_msg": "AI 서버 오류: ...", "result": null
+// 접수 · 실행 중 : "status": "PENDING" 또는 "RUNNING", "duration_ms": null, "result": null  (I1 뒤 화면이 1초마다 이 주소로 상태 확인)
 ```
 - 박스 좌표는 원본 이미지 기준 픽셀입니다. 화면은 `<img>` 의 실제 표시 크기와 원본 크기의 비율로 바꿔서 그립니다. (원본 크기는 이미지를 불러온 뒤 `naturalWidth` · `naturalHeight`)
 
@@ -176,7 +173,7 @@
 | 401 | 로그인 안 함 |
 | 403 | **관리자가 남의 기록을 숨기려 함** (관리자는 볼 수는 있지만 숨김은 본인만) |
 | 404 | 없는 번호, 일반 사용자가 남의 기록을 숨기려 함, **이미 숨긴 기록** |
-| 409 | 진행 중(`PENDING`)인 검사 — `{"detail": "진행 중인 검사는 삭제할 수 없습니다."}` |
+| 409 | 진행 중(`PENDING` · `RUNNING`)인 검사 — `{"detail": "진행 중인 검사는 삭제할 수 없습니다."}` |
 
 ---
 

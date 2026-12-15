@@ -22,7 +22,7 @@ from .serializers import (
     JobListInputSerializer,    # I2 목록 쿼리 검사 
     JobListOutputSerializer,         # I2 목록 한 줄 
 )
-from .services import InspectionError, inspection_queue, inspection_run, to_elapsed_ms   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
+from .services import InspectionError, inspection_queue, to_elapsed_ms   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ def history_page(request):
 def job_list_create_api(request):
     """
     GET  /inspections/api/jobs/ → [I2] 검사 이력 목록
-    POST /inspections/api/jobs/ → [I1] 검사 실행 (AI 추론 + 저장)
+    POST /inspections/api/jobs/ → [I1] 검사 접수 (비동기, 202)
 
     - 같은 주소에 방법(Method)만 다름 → 한 view 에서 나눠서 처리 (07 NM-31)
     """
@@ -69,14 +69,14 @@ def job_list_create_api(request):
 
 def job_create(request):
     """
-    [I1] 검사 실행 (AI 추론 + 저장) SCR-01 M2
+    [I1] 검사 접수 (비동기) SCR-01 M2
     POST /inspections/api/jobs/
 
     - 로그인 후 사용 가능
     - image : M5 파일 불러오기로 선택한 이미지
-    - 실제 추론은 FastAPI AI 서버(AI/, :8001)가 담당 → ai_gateway 를 통해 호출
-    - 결과는 DB 에 저장됩니다 : InspectionJob → InferenceEvent → DetectionResult · LakehouseRaw
-      (흐름은 inspections/services.py 의 inspection_run 참고)
+    - 검사를 기다리지 않고 "접수 번호(job_id)"만 바로 돌려줌 → 202 Accepted
+    - 실제 검사(AI 호출 + 저장)는 Celery Worker 가 실행 (inspections/tasks.py → services.inspection_run_queued)
+    - 결과는 I3(GET /inspections/api/jobs/{job_id}/)로 확인 → 화면(main.js)이 1초마다 확인(polling)
     """
     start = time.perf_counter()
     logger.info("event=request_received user_id=%s", request.user.pk)
@@ -85,41 +85,23 @@ def job_create(request):
     serializer = InspectionRunInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
-    image_file = serializer.validated_data["image"]
-
-    # 2️⃣ 검사 실행 + 저장
-    # 실패해도 검사 요청(Job)은 FAILED 로 남고, 그 번호(job_id)를 응답에 같이 돌려줌
+    # 2️⃣ 접수 : 이미지 저장 + Job(PENDING) + Redis 등록
+    #    Redis 실패면 Job 은 FAILED 로 남고 503 + job_id
     try:
-        job, event, image, result = inspection_run(request.user, image_file)
+        job = inspection_queue(request.user, serializer.validated_data["image"])
     except InspectionError as error:
         logger.warning(
             "event=response_sent job_id=%s status=%s duration_ms=%s",
             error.job.pk, error.status_code, to_elapsed_ms(start),
         )
-    
-        return Response(
-            {"detail": error.message, "job_id": error.job.pk},
-            status=error.status_code,
-        )
+        return Response({"detail": error.message, "job_id": error.job.pk}, status=error.status_code)
 
-    # 3️⃣ 결과 반환 (화면이 쓰던 값은 그대로 + 저장된 기록 번호 추가)
+    # 3️⃣ 접수 번호 반환
     logger.info(
-        "event=response_sent job_id=%s status=200 duration_ms=%s",
+        "event=response_sent job_id=%s status=202 duration_ms=%s",
         job.pk, to_elapsed_ms(start),
     )
-    
-    return Response(
-        {
-            "file_name": image_file.name,
-            "width": image.width,
-            "height": image.height,
-            **result,
-            "job_id": job.pk,
-            "event_id": event.event_id,
-            "decision": event.decision,
-        },
-        status=status.HTTP_200_OK,
-    )
+    return Response({"job_id": job.pk, "status": job.status}, status=status.HTTP_202_ACCEPTED)
 
 
 def job_get_visible(request, job_id):
@@ -264,36 +246,3 @@ def job_image_api(request, job_id):
         content_type=content_type or "application/octet-stream",
     )
 
-
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
-@parser_classes([MultiPartParser, FormParser])
-def job_queue_api(request):
-    """
-    [I1 비동기 · 연습용] 검사 접수
-    POST /inspections/api/jobs/queue/
-
-    - 검사를 기다리지 않고 "접수 번호(job_id)"만 바로 돌려줌 → 202 Accepted
-    - 실제 검사는 Celery Worker 가 따로 실행, 결과는 I3(GET /inspections/api/jobs/{job_id}/)로 확인
-    - STEP 8 에서 POST /inspections/api/jobs/ 를 이 방식으로 바꾸고 이 주소는 지움
-    """
-    start = time.perf_counter()
-    logger.info("event=request_received user_id=%s mode=queue", request.user.pk)
-
-    serializer = InspectionRunInputSerializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-
-    try:
-        job = inspection_queue(request.user, serializer.validated_data["image"])
-    except InspectionError as error:
-        logger.warning(
-            "event=response_sent job_id=%s status=%s duration_ms=%s",
-            error.job.pk, error.status_code, to_elapsed_ms(start),
-        )
-        return Response({"detail": error.message, "job_id": error.job.pk}, status=error.status_code)
-
-    logger.info(
-        "event=response_sent job_id=%s status=202 duration_ms=%s",
-        job.pk, to_elapsed_ms(start),
-    )
-    return Response({"job_id": job.pk, "status": job.status}, status=status.HTTP_202_ACCEPTED)
