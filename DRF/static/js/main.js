@@ -109,18 +109,24 @@ document.addEventListener("DOMContentLoaded", function () {
         resultBox.replaceChildren(createLineElement(text, className));
     }
 
-    function renderInspectionResult(data) {
-        const detections = data.detections || [];
+     // ------------------------------
+    // 결과 그리기 (I3 상세 응답 기준)
+    // job.result : 성공한 검사의 결과 (decision · detections · ai_model …)
+    // ------------------------------
+    function renderJobResult(job) {
+        const result = job.result;
+        const detections = result.detections || [];
+        const isDefect = result.decision === "NG";
 
         const badge = document.createElement("span");
-        badge.className = data.is_defect ? "badge badge-ng" : "badge badge-ok";
-        badge.textContent = data.is_defect ? "이물 검출" : "정상";
+        badge.className = isDefect ? "badge badge-ng" : "badge badge-ok";
+        badge.textContent = isDefect ? "이물 검출" : "정상";
         const badgeLine = document.createElement("p");
         badgeLine.append(badge);
 
         const lines = [
             badgeLine,
-            createLabelLineElement("신뢰도:", formatPercent(data.confidence)),
+            createLabelLineElement("신뢰도:", formatPercent(result.confidence)),
             createLabelLineElement("검출 수:", `${detections.length}개`),
         ];
 
@@ -129,23 +135,47 @@ document.addEventListener("DOMContentLoaded", function () {
             list.className = "detection-list";
             for (const d of detections) {
                 const li = document.createElement("li");
-                li.textContent = `${d.label || "-"} (${formatPercent(d.confidence)})`;
+                li.textContent = `${d.class_name || "-"} (${formatPercent(d.confidence)})`;
                 list.append(li);
             }
             lines.push(list);
         }
 
         lines.push(
-            createLineElement(`파일: ${data.file_name} (${data.width} × ${data.height})`, "muted"),
-            createLineElement(`모델: ${data.model_name} · 분석 시간 ${data.inference_ms} ms`, "muted"),
+            createLineElement(`파일: ${result.file_name}`, "muted"),
+            createLineElement(`모델: ${result.ai_model.name} (${result.ai_model.version}) · 처리 시간 ${job.duration_ms} ms`, "muted"),
         );
 
         resultBox.replaceChildren(...lines);
     }
 
     // ------------------------------
-    // M2 AI 추론
-    // POST /inspections/api/jobs/
+    // 상태 확인 (polling) : I3 GET /inspections/api/jobs/{job_id}/
+    // 1초마다 물어보고 SUCCESS · FAILED 가 되면 그 job 을 돌려줌, 1분 넘으면 null
+    // ------------------------------
+    const POLL_INTERVAL_MS = 1000;
+    const POLL_MAX_COUNT = 60;
+
+    function waitMs(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function pollJobStatus(jobId) {
+        for (let count = 1; count <= POLL_MAX_COUNT; count++) {
+            await waitMs(POLL_INTERVAL_MS);
+            const response = await api.get(`/inspections/api/jobs/${jobId}/`);
+            const job = response.data;
+
+            if (job.status === "SUCCESS" || job.status === "FAILED") return job;
+            renderMessage(job.status === "RUNNING" ? "AI 검사 중입니다..." : "검사 대기 중입니다...");
+        }
+        return null;
+    }
+
+     // ------------------------------
+    // M2 AI 추론 (비동기)
+    // 접수 POST /inspections/api/jobs/queue/ → 202 + job_id
+    // 상태 GET /inspections/api/jobs/{job_id}/ 를 1초마다 → SUCCESS · FAILED 가 되면 표시
     // ------------------------------
     async function handleInferBtnClick() {
         const file = imageInput.files[0];
@@ -156,8 +186,9 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         inferBtn.disabled = true;
-        inferBtn.textContent = "추론 중...";
-        renderMessage("AI 추론 중입니다...");
+        inferBtn.textContent = "검사 중...";
+        renderMessage("검사 요청을 보내는 중입니다...");
+
         const clickStart = performance.now();
         console.info(`[inspection] event=infer_clicked file_name=${file.name}`);
 
@@ -165,15 +196,33 @@ document.addEventListener("DOMContentLoaded", function () {
             const formData = new FormData();
             formData.append("image", file);
 
-            // FormData 를 보내면 axios 가 multipart/form-data
-            // 추론만 20초 : Django 가 AI 서버를 15초 기다리므로(settings.AI_SERVER_TIMEOUT) 그보다 길게
-            const response = await api.post("/inspections/api/jobs/", formData, { timeout: 20000 });
-            console.info(`[inspection] event=response_received job_id=${response.data.job_id} status=${response.status} duration_ms=${Math.round(performance.now() - clickStart)}`);
+            // 1️⃣ 접수 : 결과를 기다리지 않고 job_id 만 바로 받음 (202)
+            const response = await api.post("/inspections/api/jobs/queue/", formData);
+            const jobId = response.data.job_id;
+            console.info(`[inspection] event=job_queued job_id=${jobId} duration_ms=${Math.round(performance.now() - clickStart)}`);
+            renderMessage("검사 대기 중입니다...");
 
-            renderInspectionResult(response.data);
-            console.info(`[inspection] event=result_rendered job_id=${response.data.job_id} duration_ms=${Math.round(performance.now() - clickStart)}`);
+            // 2️⃣ 상태 확인 (polling)
+            const job = await pollJobStatus(jobId);
+
+            if (job === null) {
+                console.warn(`[inspection] event=poll_timeout job_id=${jobId} duration_ms=${Math.round(performance.now() - clickStart)}`);
+                renderMessage("검사가 오래 걸리고 있습니다. 잠시 후 검사 이력에서 확인해주세요.", "error-text");
+                return;
+            }
+
+            if (job.status === "FAILED") {
+                // error_msg 원문에는 내부 주소 · 예외 내용이 있어서 화면에는 고정 문구만
+                console.warn(`[inspection] event=job_failed job_id=${jobId} duration_ms=${Math.round(performance.now() - clickStart)}`);
+                renderMessage("검사에 실패했습니다. 잠시 후 다시 시도해주세요.", "error-text");
+                return;
+            }
+
+            // 3️⃣ 성공 → 결과 표시
+            renderJobResult(job);
+            console.info(`[inspection] event=result_rendered job_id=${jobId} duration_ms=${Math.round(performance.now() - clickStart)}`);
         } catch (error) {
-            console.warn(`[inspection] event=response_failed job_id=${error.response?.data?.job_id} status=${error.response?.status} duration_ms=${Math.round(performance.now() - clickStart)}`);
+            console.warn(`[inspection] event=response_failed duration_ms=${Math.round(performance.now() - clickStart)}`);
             console.error("AI 추론 실패:", error.response?.data || error);
             renderMessage("추론 실패: " + getErrorMessage(error), "error-text");
         } finally {
