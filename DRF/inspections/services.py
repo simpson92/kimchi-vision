@@ -215,3 +215,39 @@ def inspection_run(user, image_file):
         job.pk, job.status, to_elapsed_ms(start),
     )
     return job, event, image, result
+
+
+# ─────────────────────────────────────────────
+# 비동기 검사 접수 (STEP 5)
+# ─────────────────────────────────────────────
+
+def inspection_queue(user, image_file):
+    """
+    [검사 접수] 이미지 저장 + Job(PENDING) 기록 + Redis 에 작업 등록까지만 하고 바로 돌아감
+
+    1. 이미지 저장 + Job 기록 .... PENDING (INSERT 1번 → 끝나면 이미 DB 에 커밋됨)
+    2. Redis 에 job_id 만 등록 ..... 커밋 뒤에 등록해야 Worker 가 Job 을 못 찾는 일이 없음
+       실패하면 Job 을 FAILED("작업 등록 실패") 로 남기고 InspectionError(503)
+
+    반환 : job
+    """
+    from .tasks import job_check_task   # tasks.py 가 services 를 import 하므로 여기서 불러옴 (순환 import 방지)
+
+    start = time.perf_counter()
+
+    img_path, _ = upload_create(image_file)
+    job = InspectionJob.objects.create(user=user, img_path=img_path)
+    logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
+
+    try:
+        job_check_task.delay(job.pk)   # STEP 6 에서 실제 검사 작업으로 바꿈
+    except Exception as error:
+        logger.error(
+            "event=task_queue_failed job_id=%s duration_ms=%s error=%s",
+            job.pk, to_elapsed_ms(start), error,
+        )
+        job_mark_failed(job, f"작업 등록 실패: {error}", start)
+        raise InspectionError(job, "검사 요청을 접수하지 못했습니다. 잠시 후 다시 시도해주세요.", 503) from error
+
+    logger.info("event=task_queued job_id=%s duration_ms=%s", job.pk, to_elapsed_ms(start))
+    return job
