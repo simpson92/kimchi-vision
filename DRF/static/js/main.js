@@ -174,7 +174,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
      // ------------------------------
     // M2 AI 추론 (비동기)
-    // 접수 POST /inspections/api/jobs/queue/ → 202 + job_id
+    // 접수 POST /inspections/api/jobs/ → 202 + job_id
     // 상태 GET /inspections/api/jobs/{job_id}/ 를 1초마다 → SUCCESS · FAILED 가 되면 표시
     // ------------------------------
     async function handleInferBtnClick() {
@@ -197,7 +197,7 @@ document.addEventListener("DOMContentLoaded", function () {
             formData.append("image", file);
 
             // 1️⃣ 접수 : 결과를 기다리지 않고 job_id 만 바로 받음 (202)
-            const response = await api.post("/inspections/api/jobs/queue/", formData);
+            const response = await api.post("/inspections/api/jobs/", formData);
             const jobId = response.data.job_id;
             console.info(`[inspection] event=job_queued job_id=${jobId} duration_ms=${Math.round(performance.now() - clickStart)}`);
             renderMessage("검사 대기 중입니다...");
