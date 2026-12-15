@@ -22,7 +22,7 @@ from .serializers import (
     JobListInputSerializer,    # I2 목록 쿼리 검사 
     JobListOutputSerializer,         # I2 목록 한 줄 
 )
-from .services import InspectionError, inspection_run, to_elapsed_ms   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
+from .services import InspectionError, inspection_queue, inspection_run, to_elapsed_ms   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
 
 logger = logging.getLogger(__name__)
 
@@ -263,3 +263,37 @@ def job_image_api(request, job_id):
         default_storage.open(job.img_path, "rb"),
         content_type=content_type or "application/octet-stream",
     )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def job_queue_api(request):
+    """
+    [I1 비동기 · 연습용] 검사 접수
+    POST /inspections/api/jobs/queue/
+
+    - 검사를 기다리지 않고 "접수 번호(job_id)"만 바로 돌려줌 → 202 Accepted
+    - 실제 검사는 Celery Worker 가 따로 실행, 결과는 I3(GET /inspections/api/jobs/{job_id}/)로 확인
+    - STEP 8 에서 POST /inspections/api/jobs/ 를 이 방식으로 바꾸고 이 주소는 지움
+    """
+    start = time.perf_counter()
+    logger.info("event=request_received user_id=%s mode=queue", request.user.pk)
+
+    serializer = InspectionRunInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        job = inspection_queue(request.user, serializer.validated_data["image"])
+    except InspectionError as error:
+        logger.warning(
+            "event=response_sent job_id=%s status=%s duration_ms=%s",
+            error.job.pk, error.status_code, to_elapsed_ms(start),
+        )
+        return Response({"detail": error.message, "job_id": error.job.pk}, status=error.status_code)
+
+    logger.info(
+        "event=response_sent job_id=%s status=202 duration_ms=%s",
+        job.pk, to_elapsed_ms(start),
+    )
+    return Response({"job_id": job.pk, "status": job.status}, status=status.HTTP_202_ACCEPTED)
