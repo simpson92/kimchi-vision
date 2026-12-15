@@ -9,7 +9,7 @@
 | 층 | 저장 위치 | 한 줄의 의미 (Grain) | 저장하는 것 | 만드는 곳 | 만드는 때 |
 | --- | --- | --- | --- | --- | --- |
 | Bronze (원본) | 이미지 파일 `media/uploads/YYYY/MM/DD/` + 테이블 `dashboard_lakehouseraw` | 추론 결과 1건 | 원본 이미지 위치(`object_uri`) · 해시(`file_sha256`) · AI 서버 응답 JSON 그대로(`raw_payload`) | `dashboard/services.py` 의 `lakehouse_raw_create()` | 검사 성공 시, 결과 저장과 같은 트랜잭션 |
-| Silver (정제) | `inspections_inspectionjob` · `inspections_inferenceevent` · `inspections_detectionresult` | 요청 1회 · 결과 1건 · 이물 1개 | AI 응답을 컬럼 · 자료형으로 나누고 서비스 판정(`decision`)을 붙인 값 | `inspections/services.py` 의 `inspection_run()` | 검사 요청 · 결과 저장 시 |
+| Silver (정제) | `inspections_inspectionjob` · `inspections_inferenceevent` · `inspections_detectionresult` | 요청 1회 · 결과 1건 · 이물 1개 | AI 응답을 컬럼 · 자료형으로 나누고 서비스 판정(`decision`)을 붙인 값 | `inspections/services.py` 의 `inspection_queue()` (요청) · `inspection_run_ai()` (결과, Celery Worker) | 검사 접수 · 결과 저장 시 |
 | Gold (집계) | `dashboard_inspectionmart` | 날짜 1일 (한국시간) | 판정별 건수 (OK · NG · UNKNOWN · 전체) | `dashboard/services.py` 의 `mart_build_daily()` · `mart_build_for()` | 결과를 저장한 직후 그날 줄을 다시 계산 |
 
 - 관리자 통계 API(S1 ~ S3)는 Gold 를 기본으로 쓰고, Gold 에 없는 값(실패 수 · 처리 시간 · 이물 종류별 수)은 Silver 에서 바로 셉니다. (03 API명세서 3장)

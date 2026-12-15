@@ -2,14 +2,14 @@
 
 > 03 API명세서 · 6 / 6 · [목차로](README.md)
 
-브라우저가 아니라 **Django 서버(`ai_gateway`)만 호출하는 내부 API** 입니다. 브라우저 → DRF 업무 API(I1 검사 실행)는 2장 그대로이고, I1 안에서 Django 가 이 API 를 부릅니다.
+브라우저가 아니라 **Django 서버(`ai_gateway`)만 호출하는 내부 API** 입니다. 브라우저 → DRF 업무 API(I1 검사 접수)는 2장 그대로이고, I1 이 접수한 검사를 Celery Worker 가 실행하면서 이 API 를 부릅니다 (10회차 비동기).
 
 | 항목 | 내용 |
 | --- | --- |
 | 서버 | `AI/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음) |
-| 호출 주체 | `DRF/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(15초, 화면 추론 요청은 20초로 더 길게) (`DRF/config/settings.py`) |
+| 호출 주체 | `DRF/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL` · `AI_SERVER_TIMEOUT`(15초). 10회차부터 Django 웹 요청이 아니라 **Celery Worker** 가 부름 (`DRF/config/settings.py`) |
 | 기능 ID | F-04&nbsp;~&nbsp;F-08&nbsp;AI&nbsp;검사&nbsp;(파일&nbsp;불러오기&nbsp;~&nbsp;원본&nbsp;이미지&nbsp;보관) |
-| API ID | I1&nbsp;검사&nbsp;실행 (`POST /inspections/api/jobs/`) |
+| API ID | I1&nbsp;검사&nbsp;접수 (`POST /inspections/api/jobs/`) |
 | 인증 | 없음 (로컬 내부 호출로 제한. 사용자 인증 · 권한은 Django 가 I1 에서 확인) |
 | 하는 일 | 모델 로딩 · 이미지 검증 · YOLO 추론 · 검출 결과 반환 |
 | 하지 않는 일 | DB 저장 · 회원 · JWT · 화면 · 최종 업무 판정(OK/NG 는 Django `inspection_decide()`) |
