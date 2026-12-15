@@ -111,31 +111,13 @@ def job_mark_failed(job, message, start):
 # 검사 1회 전체 흐름
 # ─────────────────────────────────────────────
 
-def inspection_run(user, image_file):
-    """
-    [검사 실행 · 동기] 이미지 1장 → 검사 기록 저장까지 (요청이 끝날 때까지 기다림)
-
-    1. 이미지 저장 + 검사 요청(Job) 기록 ... PENDING
-    2~4. AI 호출 · 결과 저장 · 마트 ........ inspection_run_ai (Worker 도 같은 함수를 씀)
-
-    반환 : (job, event, image, result)
-    """
-    start = time.perf_counter()
-
-    # 1️⃣ 요청부터 기록 : AI 가 실패해도 "요청이 들어왔었다"는 사실은 남아야 함
-    img_path, sha256 = upload_create(image_file)
-    job = InspectionJob.objects.create(user=user, img_path=img_path)
-    logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
-
-    event, image, result = inspection_run_ai(job, image_file, image_file.name, sha256, start)
-    return job, event, image, result
 
 
 def inspection_run_ai(job, image_file, file_name, sha256, start):
     """
     [AI 호출 + 결과 저장] 이미 만들어진 Job 하나를 끝까지 처리
 
-    - 동기(inspection_run) · 비동기(Worker) 가 같이 씀 → 저장 규칙이 한 곳에만 있음
+    - Worker(inspection_run_queued) 가 호출
     - image_file : 업로드 파일 또는 저장된 파일 (둘 다 seek · read 가능)
     - start : 처리 시간(duration_ms) 계산 기준
 
