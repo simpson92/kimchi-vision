@@ -114,6 +114,7 @@ class InspectionJob(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "대기"
+        RUNNING = "RUNNING", "실행 중"
         SUCCESS = "SUCCESS", "성공"
         FAILED = "FAILED", "실패"
 
@@ -141,6 +142,8 @@ class InspectionJob(models.Model):
     img_path = models.CharField("이미지 경로", max_length=255)
     # ERD: requested_at TIMESTAMPTZ → 날짜별 조회가 많아서 색인(db_index)
     requested_at = models.DateTimeField("요청 시각", default=timezone.now, db_index=True)
+    # Worker 가 실행을 시작한 시각 (10회차) → started_at - requested_at = 큐 대기 시간
+    started_at = models.DateTimeField("실행 시작 시각", null=True, blank=True)
     # ERD: duration_ms INTEGER NULL → 끝나기 전에는 값이 없음
     duration_ms = models.IntegerField("처리 시간 (ms)", null=True, blank=True)
     # ERD: error_msg TEXT NULL → 실패했을 때만
@@ -155,7 +158,7 @@ class InspectionJob(models.Model):
         ordering = ["-requested_at"]
         constraints = [
             models.CheckConstraint(
-                condition=Q(status__in=["PENDING", "SUCCESS", "FAILED"]),
+                condition=Q(status__in=["PENDING", "RUNNING", "SUCCESS", "FAILED"]),
                 name="job_status_valid",
             ),
             models.CheckConstraint(
