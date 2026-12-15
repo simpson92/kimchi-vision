@@ -180,7 +180,7 @@ SIMPLE_JWT = {
 
 
 # AI 서버(FastAPI) 주소
-AI_SERVER_URL = "http://127.0.0.1:8001"
+AI_SERVER_URL = os.environ.get("AI_SERVER_URL", "http://127.0.0.1:8001")
 AI_SERVER_TIMEOUT = 15   # 초 (화면 main.js 추론 요청 20초보다 짧게)
 
 

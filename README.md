@@ -54,7 +54,8 @@
 | 화면 | Django Template, HTML · CSS · JavaScript, axios |
 | DB | PostgreSQL 18 (드라이버 psycopg 3) — 2026-12-10 SQLite 에서 전환 |
 | 비동기 처리 | Redis 8 (작업 대기열) · Celery 5.7 (Worker) — 2026-12-15 |
-| 패키지 관리 | uv |
+| 실행 환경 (컨테이너) | Docker · Docker Compose — 5개 컨테이너(django · worker · fastapi · postgres · redis), 이미지 `kimchi-backend` · `kimchi-ai` · `postgres:18` · `redis:8` — 2026-12-15 |
+| 패키지 관리 | uv (Docker 이미지도 `uv.lock` 그대로 설치) |
 | 개발 환경 | Windows + WSL2 (Ubuntu), VSCode, Git · GitHub |
 
 ### 시스템 아키텍처
@@ -74,6 +75,7 @@ flowchart LR
 - Django(웹 요청은 Django, 검사 실행은 같은 코드를 쓰는 Celery Worker)만 DB 에 저장하고 판정(OK / NG)을 내립니다. FastAPI 는 추론만 합니다.
 - 검사 버튼을 누르면 Django 는 접수만 하고 바로 202 를 돌려줍니다. 화면은 1초마다 상태(I3)를 확인합니다. ([05 실행검증및연결도 3장](docs/05_실행검증및연결도/03_Redis_Celery비동기검증.md))
 - FastAPI 는 `127.0.0.1` 로만 열어 Django 만 호출합니다.
+- Docker 로 실행하면 위 5개(Django · Worker · FastAPI · PostgreSQL · Redis)가 각각 컨테이너가 되고, 서로 서비스 이름(`postgres` · `redis` · `fastapi`)으로 부릅니다. 컨테이너 구성 · 주소 · 볼륨은 [10 서비스배포및운영보고서 1장](docs/10_서비스배포및운영보고서.md).
 - 데이터는 원본(Bronze) → 운영 테이블(Silver) → 일별 마트(Gold) 로 쌓입니다. ([02 DB설계서 6장](docs/02_DB설계서/06_Lakehouse데이터명세.md))
 
 ### 디렉토리 구조
@@ -81,6 +83,8 @@ flowchart LR
 ```
 kimchi-vision/
 ├── README.md
+├── compose.yaml                  Docker 5개 서비스 구성 (django · worker · fastapi · postgres · redis)
+├── .env.example                  Docker 실행용 환경변수 양식 (복사해서 .env, Git 제외)
 ├── docs/                         설계 · 결과 문서 (아래 7장)
 │   ├── 01_기능정의서.md
 │   ├── 02_DB설계서/              ERD · 테이블 명세 · Lakehouse · Mart · KPI · 매핑
@@ -91,11 +95,12 @@ kimchi-vision/
 │   ├── 07_AI실험및성능개선보고서.md      (작성 예정)
 │   ├── 08_시스템모니터링및최적화보고서.md (작성 예정)
 │   ├── 09_EdgeAI및장비연동보고서.md      (작성 예정)
-│   ├── 10_서비스배포및운영보고서.md      (작성 예정)
+│   ├── 10_서비스배포및운영보고서.md      (1장 · 2장 Docker)
 │   ├── images/                   실행 및 실험 증명 자료 (ERD · 화면 · 검증 캡처)
 │   ├── reference/                개발 과정 참고 문서 (공통개발규약.md)
 │   └── daily_csv/                팀 일일 작업 기록
 ├── DRF/                          Django 웹 서버 (:8000)
+│   ├── Dockerfile · .dockerignore  Backend 이미지 (django · worker 같이 씀)
 │   ├── config/                   settings.py · urls.py · celery.py (Celery 앱)
 │   ├── accounts/                 회원가입 · 로그인 · JWT
 │   ├── inspections/              검사 화면 · 검사 API · 검사 기록 (services.py 에 검사 흐름, tasks.py 에 Celery 작업)
@@ -104,6 +109,7 @@ kimchi-vision/
 │   ├── templates/                base.html · inspections/main.html
 │   └── static/                   css/style.css · js/api.js · auth.js · main.js
 ├── AI/                           FastAPI AI 서버 (:8001)
+│   ├── Dockerfile · .dockerignore  AI 이미지
 │   └── app/                      main.py · model.py · config.py
 └── kimchi/                       이전 교과 결과 (모델 학습 · 평가 · 라벨링 도구)
     └── detection-model/          학습 코드 · 결과 · 모델 (가중치 *.pt 는 Git 제외)
@@ -119,6 +125,7 @@ kimchi-vision/
 | --- | --- | --- |
 | 웹 · API 검증 | 자동 테스트 84개 통과 (AI 서버 · Redis 없이, PostgreSQL, 2026-12-15) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
 | AI 서빙 | 실제 모델(exp001) 추론 연결, AI 서버 장애 시 503 안내 + 검사 실패(`FAILED`) 기록 | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
+| Docker 실행 | 코드 한 줄(`AI_SERVER_URL`)만 고치고 5개 컨테이너로 실행, 기존 DB 복원(24 = 24건) · 실제 검사 · 자동 테스트 84개 · 컨테이너 다시 만들어도 데이터 유지 (V-DOCKER-01 ~ 12) | [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md) |
 | 비동기 처리 | 버튼 → 첫 응답 **2166 ms → 28 ms** (접수만 하고 응답). 전체 완료 시간은 약 2.1초로 같음 (AI 추론 시간은 그대로). Worker · Redis · FastAPI 가 멈춰도 실패 기록 · 안내 (V-ASYNC-01 ~ 08) | [05 실행검증및연결도 3장](docs/05_실행검증및연결도/03_Redis_Celery비동기검증.md) |
 | AI 모델 성능 | 작성 예정 (Precision · Recall · mAP · 미탐률 · 추론 시간) | [07 AI실험및성능개선보고서](docs/07_AI실험및성능개선보고서.md) |
 | 시스템 최적화 | 작성 예정 (응답시간 · 처리량 · 오류율 전후 비교) | [08 시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) |
@@ -136,7 +143,74 @@ kimchi-vision/
 
 ## 6. 프로젝트 실행 방법
 
-검사를 하려면 **PostgreSQL · Redis 와 세 프로그램(FastAPI · Django · Celery Worker)을 모두** 켜야 합니다. 터미널을 3개 열어 FastAPI · Django · Worker 를 각각 실행합니다.
+검사를 하려면 **PostgreSQL · Redis 와 세 프로그램(FastAPI · Django · Celery Worker)을 모두** 켜야 합니다. 방법은 두 가지입니다.
+
+- **A. Docker 로 실행 (권장, 11회차~)** — 명령 몇 개로 5개를 한 번에 켭니다. 바로 아래 "Docker 로 실행".
+- **B. PC 에서 직접 실행** — 터미널을 3개 열어 FastAPI · Django · Worker 를 각각 실행합니다. 그 아래 "준비"부터.
+
+### Docker 로 실행
+
+준비: Docker Desktop(WSL 연동) 또는 Docker Engine + Compose v2, 모델 `kimchi/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외, 팀원에게 받기). 레포 루트에서 실행합니다.
+
+1. 환경변수 파일 만들기 → `.env` 를 열어 `DB_PASSWORD` · `POSTGRES_PASSWORD` 두 개만 정해서 적기 (`.env` 는 Git 에 안 올라감)
+
+```bash
+cp .env.example .env
+```
+
+2. 이미지 빌드 (처음엔 AI 이미지 때문에 몇 분)
+
+```bash
+docker compose build
+```
+
+3. DB · Redis 먼저 켜기 → `docker compose ps` 에서 둘 다 `healthy` 확인
+
+```bash
+docker compose up -d postgres redis
+```
+
+4. **처음 한 번만** 업무용 계정 · DB 만들기 (비밀번호는 `.env` 의 `DB_PASSWORD`)
+
+```bash
+docker compose exec postgres createuser -U postgres -P --createdb kimchi_app
+```
+```bash
+docker compose exec postgres createdb -U postgres -O kimchi_app kimchi_vision
+```
+
+5. **처음 한 번만** 테이블 준비 — 둘 중 하나
+
+새로 시작 (빈 DB, 관리자 계정은 `createsuperuser` 로 따로)
+```bash
+docker compose run --rm django python manage.py migrate
+```
+
+기존 PC DB 를 옮겨 올 때 (PC 에서 `pg_dump -h 127.0.0.1 -U kimchi_app -d kimchi_vision -Fc -f ~/backup.dump` 로 먼저 백업, 레포 밖에 둠)
+```bash
+docker compose exec -T postgres pg_restore -U postgres -d kimchi_vision --no-owner --role=kimchi_app < ~/backup.dump
+```
+
+6. 전체 켜기 → 브라우저 http://127.0.0.1:8000
+
+```bash
+docker compose up -d
+```
+
+| 할 일 | 명령 |
+| --- | --- |
+| 상태 보기 (5개 Up, 3개 healthy) | `docker compose ps` |
+| 로그 보기 | `docker compose logs -f django worker fastapi` |
+| 테스트 (84개) | `docker compose run --rm django python manage.py test` |
+| 끄기 (데이터 유지) | `docker compose down` |
+| 코드 고친 뒤 다시 | `docker compose up -d --build` |
+
+- **`docker compose down -v` 는 쓰지 마세요** — DB 볼륨까지 지워집니다 (공통개발규약 DK-09).
+- PC 에 여는 포트: 8000(Django) · 8001(FastAPI) · 5434(DBeaver 로 컨테이너 DB 보기, PC 원래 DB 5432 와 구분). 다른 프로그램이 8000 · 8001 을 쓰고 있으면 먼저 끕니다.
+- 검사 사진은 PC 의 `DRF/media/`, 모델은 PC 의 `kimchi/detection-model/models/bundle/` 를 컨테이너가 그대로 씁니다 (이미지에 안 들어감).
+- 검증 결과: [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md)
+
+아래부터는 **B. PC 에서 직접 실행** 방법입니다.
 
 ### 준비
 
@@ -307,7 +381,7 @@ uv run python manage.py test
 | --- | --- |
 | [08_시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) | (작성 예정) 시스템 문제를 어떻게 발견하고 개선했는가? |
 | [09_EdgeAI및장비연동보고서](docs/09_EdgeAI및장비연동보고서.md) | (작성 예정) AI 서비스를 실제 장비와 어떻게 연결했는가? |
-| [10_서비스배포및운영보고서](docs/10_서비스배포및운영보고서.md) | (작성 예정) 서비스를 어떻게 배포하고 운영했는가? |
+| [10_서비스배포및운영보고서](docs/10_서비스배포및운영보고서.md) | 서비스를 어떻게 배포하고 운영했는가? 배포 아키텍처 · Docker (EC2 · CI/CD · Kubernetes 작성 예정) |
 
 **참고 문서**
 
