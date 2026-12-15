@@ -24,6 +24,7 @@ from ai_gateway.services import AIServerError
 from dashboard.models import InspectionMart, LakehouseRaw
 
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
+from .services import inspection_run_queued
 
 User = get_user_model()
 TEMP_MEDIA = tempfile.mkdtemp()
@@ -140,6 +141,12 @@ class ModelDeleteRuleTests(TestCase):
 
 @override_settings(MEDIA_ROOT=TEMP_MEDIA)
 class InspectionRunApiTests(APITestCase):
+    """
+    [I1] 검사 접수 (비동기)
+    - Redis · Worker 없이 테스트 : .delay() 를 "바로 실행"으로 바꿔 끼움
+      → 요청 1번에 접수(202) + Worker 처리까지 끝나서 DB 결과를 바로 확인할 수 있음
+    """
+
     url = "/inspections/api/jobs/"
 
     @classmethod
@@ -151,32 +158,41 @@ class InspectionRunApiTests(APITestCase):
         self.user = User.objects.create_user("kimchi01", password="pw1234")
         self.client.force_authenticate(self.user)   # 로그인한 상태로 요청
 
+        patcher = patch(
+            "inspections.tasks.inspection_run_task.delay",
+            side_effect=lambda job_id, file_name: inspection_run_queued(job_id, file_name),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def post_image(self, name="kimchi.jpg"):
         return self.client.post(self.url, {"image": make_image(name)}, format="multipart")
 
-    def test_로그인_안_하면_403_이고_아무것도_저장_안_됨(self):
+    def test_로그인_안_하면_401_이고_아무것도_저장_안_됨(self):
         self.client.force_authenticate(None)
         res = self.post_image()
         self.assertEqual(res.status_code, 401)
         self.assertEqual(InspectionJob.objects.count(), 0)
 
     @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)
-    def test_이물이_있으면_NG_로_전부_저장(self, mock_ai):
+    def test_접수하면_202_이고_Worker_가_NG_로_전부_저장(self, mock_ai):
         res = self.post_image("김치 사진.jpg")
 
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.data["decision"], "NG")
+        # 접수 응답 : 번호 + PENDING 만 (결과는 I3 로 확인)
+        self.assertEqual(res.status_code, 202)
+        self.assertEqual(res.data["status"], "PENDING")
 
-        # 요청 → 성공
+        # 요청 → 성공 (Worker 가 RUNNING 을 거쳐 SUCCESS 로)
         job = InspectionJob.objects.get(pk=res.data["job_id"])
         self.assertEqual(job.status, InspectionJob.Status.SUCCESS)
         self.assertEqual(job.user, self.user)
+        self.assertIsNotNone(job.started_at)
         self.assertIsNotNone(job.duration_ms)
         self.assertTrue(job.img_path.startswith("uploads/"))
 
         # 결과 → 판정 · 원래 파일명 · 박스 수 · 최고 확신도
         event = job.event
-        self.assertEqual(event.event_id, res.data["event_id"])
+        self.assertEqual(event.decision, "NG")
         self.assertEqual(event.file_name, "김치 사진.jpg")
         self.assertEqual(event.detection_count, 2)
         self.assertEqual(event.confidence, 0.91)
@@ -204,8 +220,8 @@ class InspectionRunApiTests(APITestCase):
     def test_이물이_없으면_OK_이고_확신도는_NULL(self, mock_ai):
         res = self.post_image()
 
-        self.assertEqual(res.data["decision"], "OK")
-        event = InferenceEvent.objects.get(event_id=res.data["event_id"])
+        event = InspectionJob.objects.get(pk=res.data["job_id"]).event
+        self.assertEqual(event.decision, "OK")
         self.assertEqual(event.detection_count, 0)
         self.assertIsNone(event.confidence)
 
@@ -218,10 +234,10 @@ class InspectionRunApiTests(APITestCase):
         self.assertEqual(AIModel.objects.count(), 1)
 
     @patch("inspections.services.ai_server_predict", side_effect=AIServerError("connection refused"))
-    def test_AI_서버_실패하면_503_이고_요청은_FAILED_로_남음(self, mock_ai):
+    def test_AI_서버_실패하면_접수는_202_이고_요청은_FAILED_로_남음(self, mock_ai):
         res = self.post_image()
 
-        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.status_code, 202)
         job = InspectionJob.objects.get(pk=res.data["job_id"])
         self.assertEqual(job.status, InspectionJob.Status.FAILED)
         self.assertIn("connection refused", job.error_msg)
@@ -235,13 +251,35 @@ class InspectionRunApiTests(APITestCase):
         with self.assertLogs("inspections.services", level="ERROR"):
             res = self.post_image()
 
-        self.assertEqual(res.status_code, 500)
+        self.assertEqual(res.status_code, 202)
         job = InspectionJob.objects.get(pk=res.data["job_id"])
         self.assertEqual(job.status, InspectionJob.Status.FAILED)
         # 트랜잭션 덕분에 반쪽짜리 기록(결과만 있고 원본 없음)이 남지 않음
         self.assertEqual(InferenceEvent.objects.count(), 0)
         self.assertEqual(DetectionResult.objects.count(), 0)
         self.assertEqual(LakehouseRaw.objects.count(), 0)
+
+    def test_Redis_에_못_넣으면_503_이고_요청은_FAILED_로_남음(self):
+        with patch("inspections.tasks.inspection_run_task.delay", side_effect=ConnectionError("Error 111")):
+            with self.assertLogs("inspections.services", level="ERROR"):
+                res = self.post_image()
+
+        self.assertEqual(res.status_code, 503)
+        job = InspectionJob.objects.get(pk=res.data["job_id"])
+        self.assertEqual(job.status, InspectionJob.Status.FAILED)
+        self.assertTrue(job.error_msg.startswith("작업 등록 실패"))
+
+    @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)
+    def test_같은_작업이_두_번_와도_한_번만_실행(self, mock_ai):
+        res = self.post_image()
+        job_id = res.data["job_id"]
+
+        # 이미 SUCCESS 인 job 이 또 들어옴 → 건너뜀 (AI 를 다시 부르지 않음)
+        with self.assertLogs("inspections.services", level="WARNING"):
+            inspection_run_queued(job_id, "kimchi.jpg")
+
+        self.assertEqual(mock_ai.call_count, 1)
+        self.assertEqual(InferenceEvent.objects.count(), 1)
 
     def test_이미지가_아니면_400_이고_아무것도_저장_안_됨(self):
         fake = io.BytesIO(b"this is not an image")

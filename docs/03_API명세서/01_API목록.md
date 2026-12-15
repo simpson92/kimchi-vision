@@ -14,7 +14,7 @@
 | A4 | 로그인 상태 확인 | GET | `/accounts/api/me/` | 누구나 | ✅ 있음 (`is_staff` 포함) | F-03&nbsp;로그인&nbsp;상태&nbsp;확인 | SCR-01&nbsp;검사&nbsp;화면<br>SCR-03&nbsp;대시보드 |
 | A5 | 토큰 발급 (JWT 로그인) | POST | `/accounts/api/token/` | 누구나 | ✅ 있음 | F-02&nbsp;로그인&nbsp;/&nbsp;로그아웃<br>F-17&nbsp;JWT&nbsp;인증 | SCR-01&nbsp;검사&nbsp;화면&nbsp;(공통&nbsp;상단) |
 | A6 | 토큰 갱신 | POST | `/accounts/api/token/refresh/` | 누구나 (Refresh 필요) | ✅ 있음 (`api.js` 자동) | F-03&nbsp;로그인&nbsp;상태&nbsp;확인<br>F-17&nbsp;JWT&nbsp;인증 | SCR-01&nbsp;검사&nbsp;화면<br>SCR-03&nbsp;대시보드 |
-| I1 | 검사 실행 (추론 + 저장) | POST | `/inspections/api/jobs/` | 로그인 | ✅ 있음 | F-04&nbsp;파일&nbsp;불러오기<br>F-05&nbsp;AI&nbsp;추론<br>F-06&nbsp;AI&nbsp;서버&nbsp;장애&nbsp;처리<br>F-07&nbsp;검사&nbsp;기록&nbsp;저장<br>F-08&nbsp;원본&nbsp;이미지&nbsp;보관 | SCR-01&nbsp;검사&nbsp;화면 |
+| I1 | 검사 접수 (비동기, 202) | POST | `/inspections/api/jobs/` | 로그인 | ✅ 있음 (10회차 비동기) | F-04&nbsp;파일&nbsp;불러오기<br>F-05&nbsp;AI&nbsp;추론<br>F-06&nbsp;AI&nbsp;서버&nbsp;장애&nbsp;처리<br>F-07&nbsp;검사&nbsp;기록&nbsp;저장<br>F-08&nbsp;원본&nbsp;이미지&nbsp;보관 | SCR-01&nbsp;검사&nbsp;화면 |
 | I2 | 검사 이력 목록 | GET | `/inspections/api/jobs/` | 로그인 (본인 것만) · `scope` · `user` 는 관리자 | ✅ 있음 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 | SCR-02&nbsp;내&nbsp;검사&nbsp;이력<br>SCR-03&nbsp;대시보드 |
 | I3 | 검사 상세 (+ 검출 박스) | GET | `/inspections/api/jobs/{job_id}/` | 본인 · 관리자 | ✅ 있음 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 | SCR-02&nbsp;내&nbsp;검사&nbsp;이력<br>SCR-03&nbsp;대시보드 |
 | I4 | 검사 이미지 | GET | `/inspections/api/jobs/{job_id}/image/` | 본인 · 관리자 | ✅ 있음 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 | SCR-02&nbsp;내&nbsp;검사&nbsp;이력<br>SCR-03&nbsp;대시보드 |
