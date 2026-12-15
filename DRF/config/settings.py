@@ -204,3 +204,9 @@ LOGGING = {
         "ai_gateway": {"handlers": ["console"], "level": "INFO"},
     },
 }
+
+
+# Celery 설정 (10회차) : 작업 대기열은 Redis, 작업 상태 · 결과는 PostgreSQL(InspectionJob)에 저장
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0")
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_IGNORE_RESULT = True
