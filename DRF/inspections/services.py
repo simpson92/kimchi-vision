@@ -247,7 +247,7 @@ def inspection_queue(user, image_file):
 
     반환 : job
     """
-    from .tasks import job_check_task   # tasks.py 가 services 를 import 하므로 여기서 불러옴 (순환 import 방지)
+    from .tasks import inspection_run_task   # tasks.py 가 services 를 import 하므로 여기서 불러옴 (순환 import 방지)
 
     start = time.perf_counter()
 
@@ -256,7 +256,7 @@ def inspection_queue(user, image_file):
     logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
 
     try:
-        job_check_task.delay(job.pk)   # STEP 6 에서 실제 검사 작업으로 바꿈
+        inspection_run_task.delay(job.pk, image_file.name[:255])   # Redis 에는 번호 + 원래 파일명만 보냄
     except Exception as error:
         logger.error(
             "event=task_queue_failed job_id=%s duration_ms=%s error=%s",
@@ -267,3 +267,39 @@ def inspection_queue(user, image_file):
 
     logger.info("event=task_queued job_id=%s duration_ms=%s", job.pk, to_elapsed_ms(start))
     return job
+
+
+def inspection_run_queued(job_id, file_name):
+    """
+    [검사 실행 · Worker] Redis 에서 꺼낸 job_id 하나를 끝까지 처리
+
+    1. PENDING → RUNNING + started_at ...... 조건부 UPDATE 1번 (PENDING 이 아니면 건너뜀 → 중복 실행 방지)
+    2. 저장된 이미지 열기 + SHA-256 계산 .... 접수 때 저장한 media/uploads/... 파일
+    3. AI 호출 · 결과 저장 · 마트 ........... inspection_run_ai (동기와 같은 함수)
+       실패하면 Job 은 FAILED 로 남음 (Worker 는 죽지 않고 다음 작업으로)
+    """
+    start = time.perf_counter()
+
+    # 1️⃣ "PENDING 인 것만" RUNNING 으로 바꿈 → 바뀐 줄이 0개면 이미 누가 처리했거나 없는 job
+    updated = InspectionJob.objects.filter(
+        pk=job_id, status=InspectionJob.Status.PENDING,
+    ).update(status=InspectionJob.Status.RUNNING, started_at=timezone.now())
+    if updated == 0:
+        logger.warning("event=task_skipped job_id=%s reason=not_pending", job_id)
+        return
+
+    job = InspectionJob.objects.get(pk=job_id)
+    queue_wait_ms = int((job.started_at - job.requested_at).total_seconds() * 1000)
+    logger.info("event=task_started job_id=%s queue_wait_ms=%s", job.pk, queue_wait_ms)
+
+    # 2️⃣ ~ 3️⃣ 저장된 이미지로 AI 처리
+    try:
+        with default_storage.open(job.img_path, "rb") as image_file:
+            sha256 = hashlib.sha256(image_file.read()).hexdigest()
+            inspection_run_ai(job, image_file, file_name, sha256, start)
+    except InspectionError:
+        return   # AI 오류 · 저장 오류는 inspection_run_ai 가 이미 FAILED 로 기록함
+    except Exception as error:
+        # 파일이 없어졌거나 예상 못 한 오류 → RUNNING 에 멈춰 있지 않게 FAILED 로
+        logger.exception("event=task_failed job_id=%s", job.pk)
+        job_mark_failed(job, f"작업 실행 오류: {error}", start)
