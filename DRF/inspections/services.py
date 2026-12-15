@@ -113,12 +113,10 @@ def job_mark_failed(job, message, start):
 
 def inspection_run(user, image_file):
     """
-    [검사 실행] 이미지 1장 → 검사 기록 저장까지
+    [검사 실행 · 동기] 이미지 1장 → 검사 기록 저장까지 (요청이 끝날 때까지 기다림)
 
     1. 이미지 저장 + 검사 요청(Job) 기록 ... PENDING
-    2. AI 서버 호출 .......................... 실패하면 FAILED (+ error_msg) 로 남기고 InspectionError
-    3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
-    4. 오늘 마트 갱신
+    2~4. AI 호출 · 결과 저장 · 마트 ........ inspection_run_ai (Worker 도 같은 함수를 씀)
 
     반환 : (job, event, image, result)
     """
@@ -127,16 +125,47 @@ def inspection_run(user, image_file):
     # 1️⃣ 요청부터 기록 : AI 가 실패해도 "요청이 들어왔었다"는 사실은 남아야 함
     img_path, sha256 = upload_create(image_file)
     job = InspectionJob.objects.create(user=user, img_path=img_path)
+    logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
 
+    event, image, result = inspection_run_ai(job, image_file, image_file.name, sha256, start)
+    return job, event, image, result
+
+
+def inspection_run_ai(job, image_file, file_name, sha256, start):
+    """
+    [AI 호출 + 결과 저장] 이미 만들어진 Job 하나를 끝까지 처리
+
+    - 동기(inspection_run) · 비동기(Worker) 가 같이 씀 → 저장 규칙이 한 곳에만 있음
+    - image_file : 업로드 파일 또는 저장된 파일 (둘 다 seek · read 가능)
+    - start : 처리 시간(duration_ms) 계산 기준
+
+    2. AI 서버 호출 .......................... 실패하면 FAILED (+ error_msg) 로 남기고 InspectionError
+    3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
+    4. 오늘 마트 갱신
+
+    반환 : (event, image, result)
+    """
     # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
+    ai_start = time.perf_counter()
+    logger.info("event=ai_request_start job_id=%s", job.pk)
     try:
         image = upload_open(image_file)
-        result = ai_server_predict(image)
+        result = ai_server_predict(image, job_id=job.pk)
     except AIServerError as error:
+        logger.error(
+            "event=ai_request_failed job_id=%s duration_ms=%s error=%s",
+            job.pk, to_elapsed_ms(ai_start), error,
+        )
         job_mark_failed(job, f"AI 서버 오류: {error}", start)
         raise InspectionError(job, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.", 503) from error
 
+    logger.info(
+        "event=ai_response job_id=%s duration_ms=%s inference_ms=%s detections=%s",
+        job.pk, to_elapsed_ms(ai_start), result["inference_ms"], len(result["detections"]),
+    )
+
     # 3️⃣ 결과 저장 : 하나라도 실패하면 전부 취소(rollback) → 반쪽짜리 기록이 남지 않음
+    db_start = time.perf_counter()
     try:
         with transaction.atomic():
             ai_model = ai_model_get_or_create(result["model"])
@@ -148,7 +177,7 @@ def inspection_run(user, image_file):
                 ai_model=ai_model,
                 device=device,
                 decision=inspection_decide(result),
-                file_name=image_file.name[:255],
+                file_name=file_name[:255],
                 detection_count=len(detections),
                 # 박스가 없으면 "최고 확신도"가 없으므로 NULL (AI 서버는 0.0 을 줌)
                 confidence=result["confidence"] if result["is_defect"] else None,
@@ -171,7 +200,7 @@ def inspection_run(user, image_file):
             lakehouse_raw_create(
                 event=event,
                 device=device,
-                object_uri=img_path,
+                object_uri=job.img_path,
                 file_sha256=sha256,
                 payload=result,
             )
@@ -186,10 +215,91 @@ def inspection_run(user, image_file):
         job_mark_failed(job, f"결과 저장 오류: {error}", start)
         raise InspectionError(job, "검사 결과를 저장하지 못했습니다.", 500) from error
 
+    logger.info(
+        "event=db_saved job_id=%s duration_ms=%s event_id=%s detections=%s",
+        job.pk, to_elapsed_ms(db_start), event.event_id, len(detections),
+    )
+
     # 4️⃣ 오늘 마트 갱신 (실패해도 검사 자체는 성공이므로 로그만 남김)
     try:
         mart_build_for(event.recorded_at)
     except Exception:
         logger.exception("마트 갱신 실패 (event=%s)", event.event_id)
 
-    return job, event, image, result
+    logger.info(
+        "event=job_done job_id=%s status=%s duration_ms=%s",
+        job.pk, job.status, to_elapsed_ms(start),
+    )
+    return event, image, result
+
+
+# ─────────────────────────────────────────────
+# 비동기 검사 접수 (STEP 5)
+# ─────────────────────────────────────────────
+
+def inspection_queue(user, image_file):
+    """
+    [검사 접수] 이미지 저장 + Job(PENDING) 기록 + Redis 에 작업 등록까지만 하고 바로 돌아감
+
+    1. 이미지 저장 + Job 기록 .... PENDING (INSERT 1번 → 끝나면 이미 DB 에 커밋됨)
+    2. Redis 에 job_id 만 등록 ..... 커밋 뒤에 등록해야 Worker 가 Job 을 못 찾는 일이 없음
+       실패하면 Job 을 FAILED("작업 등록 실패") 로 남기고 InspectionError(503)
+
+    반환 : job
+    """
+    from .tasks import inspection_run_task   # tasks.py 가 services 를 import 하므로 여기서 불러옴 (순환 import 방지)
+
+    start = time.perf_counter()
+
+    img_path, _ = upload_create(image_file)
+    job = InspectionJob.objects.create(user=user, img_path=img_path)
+    logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
+
+    try:
+        inspection_run_task.delay(job.pk, image_file.name[:255])   # Redis 에는 번호 + 원래 파일명만 보냄
+    except Exception as error:
+        logger.error(
+            "event=task_queue_failed job_id=%s duration_ms=%s error=%s",
+            job.pk, to_elapsed_ms(start), error,
+        )
+        job_mark_failed(job, f"작업 등록 실패: {error}", start)
+        raise InspectionError(job, "검사 요청을 접수하지 못했습니다. 잠시 후 다시 시도해주세요.", 503) from error
+
+    logger.info("event=task_queued job_id=%s duration_ms=%s", job.pk, to_elapsed_ms(start))
+    return job
+
+
+def inspection_run_queued(job_id, file_name):
+    """
+    [검사 실행 · Worker] Redis 에서 꺼낸 job_id 하나를 끝까지 처리
+
+    1. PENDING → RUNNING + started_at ...... 조건부 UPDATE 1번 (PENDING 이 아니면 건너뜀 → 중복 실행 방지)
+    2. 저장된 이미지 열기 + SHA-256 계산 .... 접수 때 저장한 media/uploads/... 파일
+    3. AI 호출 · 결과 저장 · 마트 ........... inspection_run_ai (동기와 같은 함수)
+       실패하면 Job 은 FAILED 로 남음 (Worker 는 죽지 않고 다음 작업으로)
+    """
+    start = time.perf_counter()
+
+    # 1️⃣ "PENDING 인 것만" RUNNING 으로 바꿈 → 바뀐 줄이 0개면 이미 누가 처리했거나 없는 job
+    updated = InspectionJob.objects.filter(
+        pk=job_id, status=InspectionJob.Status.PENDING,
+    ).update(status=InspectionJob.Status.RUNNING, started_at=timezone.now())
+    if updated == 0:
+        logger.warning("event=task_skipped job_id=%s reason=not_pending", job_id)
+        return
+
+    job = InspectionJob.objects.get(pk=job_id)
+    queue_wait_ms = int((job.started_at - job.requested_at).total_seconds() * 1000)
+    logger.info("event=task_started job_id=%s queue_wait_ms=%s", job.pk, queue_wait_ms)
+
+    # 2️⃣ ~ 3️⃣ 저장된 이미지로 AI 처리
+    try:
+        with default_storage.open(job.img_path, "rb") as image_file:
+            sha256 = hashlib.sha256(image_file.read()).hexdigest()
+            inspection_run_ai(job, image_file, file_name, sha256, start)
+    except InspectionError:
+        return   # AI 오류 · 저장 오류는 inspection_run_ai 가 이미 FAILED 로 기록함
+    except Exception as error:
+        # 파일이 없어졌거나 예상 못 한 오류 → RUNNING 에 멈춰 있지 않게 FAILED 로
+        logger.exception("event=task_failed job_id=%s", job.pk)
+        job_mark_failed(job, f"작업 실행 오류: {error}", start)

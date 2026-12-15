@@ -1,11 +1,16 @@
+import logging
+import time
+
 from contextlib import asynccontextmanager
 from io import BytesIO
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from PIL import Image
 
 from .config import MAX_UPLOAD_BYTES, MODEL_NAME, MODEL_PATH
 from .model import ai_model_get, ai_model_predict
+
+logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
@@ -33,7 +38,7 @@ def health_api():
 
 
 @app.post("/predict")
-def predict_api(image: UploadFile = File(...)):
+def predict_api(image: UploadFile = File(...), x_job_id: str | None = Header(default=None)):
     """
     [이물 검출]
     POST /predict (multipart/form-data)
@@ -45,6 +50,9 @@ def predict_api(image: UploadFile = File(...)):
     3. YOLO 추론
     4. 결과 반환
     """
+
+    start = time.perf_counter()
+    logger.info("event=predict_received job_id=%s", x_job_id)
 
     # 1️⃣ 용량 검사 (10MB + 1바이트까지만 읽어서 초과 여부 판단)
     data = image.file.read(MAX_UPLOAD_BYTES + 1)
@@ -60,6 +68,11 @@ def predict_api(image: UploadFile = File(...)):
 
     # 3️⃣ 추론
     result = ai_model_predict(pil_image)
+
+    logger.info(
+        "event=predict_done job_id=%s duration_ms=%s inference_ms=%s detections=%s",
+        x_job_id, int((time.perf_counter() - start) * 1000), result["inference_ms"], len(result["detections"]),
+    )
 
     # 4️⃣ 결과 반환
     return {
