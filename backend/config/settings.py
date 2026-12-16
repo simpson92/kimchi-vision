@@ -183,15 +183,14 @@ SIMPLE_JWT = {
 AI_SERVER_URL = os.environ.get("AI_SERVER_URL", "http://127.0.0.1:8001")
 AI_SERVER_TIMEOUT = 15   # 초 (화면 main.js 추론 요청 20초보다 짧게)
 
-# AI 모델 실행 설정
-AI_MODEL_PATH = os.getenv(
-    "AI_MODEL_PATH",
-    str(BASE_DIR.parent / "AI/detection-model/models/bundle/bundle02_B_best.pt"),
-)
+# AI 모델 호환성 검증 설정
 AI_MODEL_KEY = os.getenv("AI_MODEL_KEY", "kimchi-yolo11-bundle02_B")
 AI_MODEL_IMGSZ = int(os.getenv("AI_MODEL_IMGSZ", "1280"))
 AI_MODEL_CONF = float(os.getenv("AI_MODEL_CONF", "0.25"))
 
+# 검출되어도 "이물"로 판정하지 않을 클래스 (OK/NG 판정은 Django 가 함, ai_gateway)
+# 팀 기준이 정해지면 여기에 추가합니다. 예) {"green_onion_pepper"}
+NOT_DEFECT_CLASSES: set[str] = set()
 
 # 로그 설정 (10회차) : 터미널에 "시간 레벨 [어느 파일] 내용" 모양으로 찍음
 LOGGING = {

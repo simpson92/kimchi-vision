@@ -9,7 +9,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 
-from ai_gateway.services import AIServerError, ai_server_predict, upload_open
+from ai_gateway.services import AIServerError, ai_server_predict
 from dashboard.services import mart_build_for, lakehouse_raw_create
 
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
@@ -73,7 +73,7 @@ class ModelCompatibilityError(Exception):
     pass
 
 
-def validate_model_config(name, version, imgsz, conf_threshold):
+def ai_model_check_config(name, version, imgsz, conf_threshold):
     """모델 정보와 환경변수 설정의 일치 여부를 검사한다."""
     model_key = f"{name}-{version}"
 
@@ -87,7 +87,7 @@ def validate_model_config(name, version, imgsz, conf_threshold):
         raise ModelCompatibilityError("AI 모델 신뢰도 설정이 일치하지 않습니다.")
 
 
-def validate_registered_model():
+def ai_model_check_registered():
     """현재 실행 모델이 DB에 등록되어 있다면 호환성을 검사한다."""
     name, version = settings.AI_MODEL_KEY.rsplit("-", 1)
 
@@ -102,16 +102,18 @@ def validate_registered_model():
     if not ai_model.is_active:
         raise ModelCompatibilityError("사용 중지된 AI 모델입니다.")
 
-    validate_model_config(
+    ai_model_check_config(
         ai_model.name,
         ai_model.version,
         ai_model.imgsz,
         ai_model.conf_threshold,
     )
 
+
 def ai_model_get_or_create(model_info):
     """AI 모델 설정을 검증하고 기존 모델을 조회하거나 신규 등록한다."""
-    validate_model_config(
+    # AI 서버 응답이 현재 실행 설정과 일치하는지 검증한다.
+    ai_model_check_config(
         model_info["name"],
         model_info["version"],
         model_info["imgsz"],
@@ -131,7 +133,9 @@ def ai_model_get_or_create(model_info):
     if not ai_model.is_active:
         raise ModelCompatibilityError("사용 중지된 AI 모델입니다.")
 
-    validate_model_config(
+    # get_or_create는 기존 레코드의 defaults를 갱신하지 않으므로
+    # 실제 DB에 등록된 모델 설정도 별도로 검증한다.
+    ai_model_check_config(
         ai_model.name,
         ai_model.version,
         ai_model.imgsz,
@@ -180,14 +184,13 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
     3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
     4. 오늘 마트 갱신
 
-    반환 : (event, image, result)
+    반환 : (event, result)
     """
     # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
     ai_start = time.perf_counter()
     logger.info("event=ai_request_start job_id=%s", job.pk)
     try:
-        image = upload_open(image_file)
-        result = ai_server_predict(image, job_id=job.pk)
+        result = ai_server_predict(image_file, job_id=job.pk)
     except AIServerError as error:
         logger.error(
             "event=ai_request_failed job_id=%s duration_ms=%s error=%s",
@@ -267,7 +270,7 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
         "event=job_done job_id=%s status=%s duration_ms=%s",
         job.pk, job.status, to_elapsed_ms(start),
     )
-    return event, image, result
+    return event, result
 
 
 # ─────────────────────────────────────────────
@@ -288,7 +291,7 @@ def inspection_queue(user, image_file):
 
     start = time.perf_counter()
 
-    validate_registered_model()
+    ai_model_check_registered()
 
     img_path, _ = upload_create(image_file)
     job = InspectionJob.objects.create(user=user, img_path=img_path)

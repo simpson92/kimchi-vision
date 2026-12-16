@@ -17,10 +17,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
       AI_SERVER_URL: ${AI_SERVER_URL}
-      AI_MODEL_PATH: ${AI_MODEL_PATH}
-      AI_MODEL_KEY: ${AI_MODEL_KEY}
-      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ}
-      AI_MODEL_CONF: ${AI_MODEL_CONF}
+      AI_MODEL_KEY: ${AI_MODEL_KEY:-kimchi-yolo11-bundle02_B}
+      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ:-1280}
+      AI_MODEL_CONF: ${AI_MODEL_CONF:-0.25}
     volumes:
       - ./backend/media:/app/media
     depends_on:
@@ -31,7 +30,8 @@ services:
 
   worker:
     image: kimchi-backend:1.0
-    command: celery -A config worker -l info
+    # 동시에 2개까지 : AI 추론은 predict_lock 으로 1건씩이라 더 늘려도 빨라지지 않음 (나머지는 Redis 에서 대기)
+    command: celery -A config worker -l info --concurrency 2
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
@@ -40,10 +40,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
       AI_SERVER_URL: ${AI_SERVER_URL}
-      AI_MODEL_PATH: ${AI_MODEL_PATH}
-      AI_MODEL_KEY: ${AI_MODEL_KEY}
-      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ}
-      AI_MODEL_CONF: ${AI_MODEL_CONF}
+      AI_MODEL_KEY: ${AI_MODEL_KEY:-kimchi-yolo11-bundle02_B}
+      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ:-1280}
+      AI_MODEL_CONF: ${AI_MODEL_CONF:-0.25}
     volumes:
       - ./backend/media:/app/media
     depends_on:
@@ -65,10 +64,10 @@ services:
     ports:
       - "127.0.0.1:8001:8001"
     environment:
-      AI_MODEL_PATH: ${AI_MODEL_PATH}
-      AI_MODEL_KEY: ${AI_MODEL_KEY}
-      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ}
-      AI_MODEL_CONF: ${AI_MODEL_CONF}
+      AI_MODEL_PATH: ${AI_MODEL_PATH:-${MODEL_PATH:-/models/bundle02_B_best.pt}}
+      AI_MODEL_KEY: ${AI_MODEL_KEY:-kimchi-yolo11-bundle02_B}
+      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ:-1280}
+      AI_MODEL_CONF: ${AI_MODEL_CONF:-0.25}
     volumes:
       - ./AI/detection-model/models/bundle:/models:ro
     healthcheck:
