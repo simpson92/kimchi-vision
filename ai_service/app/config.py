@@ -4,16 +4,16 @@ from pathlib import Path
 
 # ------------------------------------------------------------
 # 경로
-# AI/app/config.py 기준으로 위로 올라가서 kimchi 폴더의 모델을 찾습니다.
+# ai_service/app/config.py 기준으로 위로 올라가서 AI 폴더의 모델을 찾습니다.
 # a_z/
-# ├── AI/app/config.py       ← 여기
-# └── kimchi/detection-model/models/final/final_best.pt
+# ├── ai_service/app/config.py  ← 여기
+# └── AI/detection-model/models/final/final_best.pt
 # ------------------------------------------------------------
-AI_DIR = Path(__file__).resolve().parent.parent      # a_z/AI
+AI_DIR = Path(__file__).resolve().parent.parent      # a_z/ai_service
 REPO_DIR = AI_DIR.parent                             # a_z
 
 DEFAULT_MODEL_PATH = (
-    REPO_DIR / "kimchi" / "detection-model" / "models" / "bundle" / "bundle02_B_best.pt"
+    REPO_DIR / "AI" / "detection-model" / "models" / "bundle" / "bundle02_B_best.pt"
 )
 
 # 환경변수 MODEL_PATH 가 있으면 그 경로를 사용 (나중에 k8s 배포할 때 편함)
