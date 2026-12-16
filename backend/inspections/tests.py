@@ -600,3 +600,23 @@ class HistoryPageTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertTemplateUsed(res, "inspections/history.html")
         self.assertIn("csrftoken", res.cookies)
+
+
+# ─────────────────────────────────────────────
+# 관리자 화면 : 검사 기록은 보기만 (추가 · 수정 · 삭제 불가), 장치 · AI 모델은 수정 가능
+# ─────────────────────────────────────────────
+
+class AdminReadOnlyTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_superuser(username="admin", password="pw1234"))
+
+    def test_검사_기록은_관리자_화면에서_추가할_수_없다(self):
+        for model in ["inspections/inspectionjob", "inspections/inferenceevent", "dashboard/lakehouseraw", "dashboard/inspectionmart"]:
+            with self.subTest(model=model):
+                self.assertEqual(self.client.get(f"/admin/{model}/add/").status_code, 403)
+
+    def test_검사_기록_목록은_볼_수_있다(self):
+        self.assertEqual(self.client.get("/admin/inspections/inspectionjob/").status_code, 200)
+
+    def test_장치는_관리자_화면에서_추가할_수_있다(self):
+        self.assertEqual(self.client.get("/admin/inspections/device/add/").status_code, 200)
