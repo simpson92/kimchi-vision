@@ -339,7 +339,7 @@ uv run python manage.py createsuperuser
 cd backend
 ```
 ```bash
-uv run celery -A config worker -l info
+uv run celery -A config worker -l info --concurrency 2
 ```
 
 - `celery@… ready.` 가 나오고 `[tasks]` 에 `inspections.tasks.inspection_run_task` 가 보이면 준비 완료입니다.

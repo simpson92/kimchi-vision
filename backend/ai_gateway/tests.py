@@ -5,19 +5,17 @@ ai_gateway 테스트 : FastAPI 서버 호출 통로
 - 진짜 AI 서버를 켜지 않고, requests.post 를 "가짜(mock)" 로 바꿔서 테스트합니다.
 """
 
+import io
 from unittest.mock import MagicMock, patch
 
 import requests
-from django.test import SimpleTestCase
-from PIL import Image
+from django.test import SimpleTestCase, override_settings
 
 from .services import AIServerError, ai_server_predict
 
-# 실제 AI 서버(/predict) 가 돌려주는 모양
+# 실제 AI 서버(/predict) 가 돌려주는 모양 (검출만, OK/NG 판정은 Django 가 함)
 AI_RESPONSE = {
-    "is_defect": True,
     "detections": [{"class_id": 3, "label": "insect", "confidence": 0.91, "bbox": [10.0, 20.0, 50.0, 60.0]}],
-    "confidence": 0.91,
     "model_name": "kimchi-yolo11-exp001",
     "model": {"name": "kimchi-yolo11", "version": "exp001", "weights_path": "w.pt", "imgsz": 1280, "conf_threshold": 0.25},
     "inference_ms": 35.2,
@@ -37,7 +35,9 @@ def make_fake_response(json_data):
 
 class AiServerPredictTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 SimpleTestCase (더 빠름)
     def setUp(self):
-        self.image = Image.new("RGB", (64, 48), "green")
+        self.original = b"original-image-bytes"
+        self.image = io.BytesIO(self.original)
+        self.image.read()   # serializer 가 이미 한 번 읽은 상태처럼
 
     @patch("ai_gateway.services.requests.post")
     def test_정상_응답이면_필요한_값만_돌려줌(self, mock_post):
@@ -52,6 +52,32 @@ class AiServerPredictTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 S
         url = mock_post.call_args.args[0]
         self.assertTrue(url.endswith("/predict"))
         self.assertIn("image", mock_post.call_args.kwargs["files"])
+
+    @patch("ai_gateway.services.requests.post")
+    def test_원본_바이트를_다시_압축하지_않고_처음부터_보냄(self, mock_post):
+        mock_post.return_value = make_fake_response(AI_RESPONSE)
+
+        ai_server_predict(self.image)
+
+        sent = mock_post.call_args.kwargs["files"]["image"][1]
+        self.assertEqual(sent.read(), self.original)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_이물이_있으면_Django_가_NG_판정_과_최고_신뢰도를_정함(self, mock_post):
+        mock_post.return_value = make_fake_response(AI_RESPONSE)
+
+        result = ai_server_predict(self.image)
+
+        self.assertEqual((result["is_defect"], result["confidence"]), (True, 0.91))
+
+    @override_settings(NOT_DEFECT_CLASSES={"insect"})
+    @patch("ai_gateway.services.requests.post")
+    def test_이물로_보지_않는_클래스만_있으면_OK(self, mock_post):
+        mock_post.return_value = make_fake_response(AI_RESPONSE)
+
+        result = ai_server_predict(self.image)
+
+        self.assertEqual((result["is_defect"], result["confidence"]), (False, 0.0))
 
     @patch("ai_gateway.services.requests.post", side_effect=requests.ConnectionError("서버 꺼짐"))
     def test_AI_서버가_꺼져_있으면_AIServerError(self, mock_post):

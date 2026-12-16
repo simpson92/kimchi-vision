@@ -16,9 +16,11 @@ DEFAULT_MODEL_PATH = (
     REPO_DIR / "AI" / "detection-model" / "models" / "bundle" / "bundle02_B_best.pt"
 )
 
-# 환경변수 MODEL_PATH 가 있으면 그 경로를 사용 (나중에 k8s 배포할 때 편함)
+# 신규 환경변수 우선, 기존 MODEL_PATH 및 기본 경로 호환
 MODEL_PATH = Path(
-    os.getenv("AI_MODEL_PATH", os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH))
+    os.getenv("AI_MODEL_PATH")
+    or os.getenv("MODEL_PATH")
+    or DEFAULT_MODEL_PATH
 )
 
 # 모델 이름 · 버전 (DRF 의 AIModel 테이블에 name + version 으로 기록됩니다)
@@ -38,10 +40,6 @@ except ValueError:
 ROI_CFG_PATH = Path(os.getenv("ROI_CFG_PATH", AI_DIR / "configs" / "roi.yaml"))
 IMGSZ = int(os.getenv("AI_MODEL_IMGSZ", "1280"))
 CONF = float(os.getenv("AI_MODEL_CONF", "0.25"))
-
-# 검출되어도 "이물"로 판정하지 않을 클래스
-# 팀 기준이 정해지면 여기에 추가합니다. 예) {"green_onion_pepper"}
-NOT_DEFECT_CLASSES: set[str] = set()
 
 # 업로드 최대 용량 (DRF 와 같은 10MB)
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024

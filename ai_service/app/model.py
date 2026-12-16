@@ -1,3 +1,4 @@
+import threading
 import time
 from functools import lru_cache
 
@@ -12,11 +13,13 @@ from .config import (
     MODEL_NAME,
     MODEL_PATH,
     MODEL_VERSION,
-    NOT_DEFECT_CLASSES,
     ROI_CFG_PATH,
     WEIGHTS_PATH_LABEL,
 )
 from .roi_mask import load_cfg, make_mask, make_tiles
+
+# 추론은 한 번에 1건만 (Worker 여러 개가 같은 모델 객체를 동시에 쓰지 않게)
+predict_lock = threading.Lock()
 
 
 @lru_cache(maxsize=1)
@@ -82,9 +85,7 @@ def ai_model_predict(image):
       3. 창마다 추론 → 원래 사진 좌표로 옮김 → 겹친 박스 합치기
     출력 :
     {
-        "is_defect": bool,
         "detections": [{"class_id": int, "label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
-        "confidence": float,     # 이물 중 가장 높은 신뢰도
         "model_name": str,       # 화면 표시용 (예: kimchi-yolo11-bundle02_B)
         "model": {               # DB(AIModel) 기록용 : 실제로 추론에 쓴 모델 정보
             "name": str, "version": str, "weights_path": str, "imgsz": int, "conf_threshold": float,
@@ -92,28 +93,31 @@ def ai_model_predict(image):
         "inference_ms": float,   # 김치 영역 찾기 + 창 추론 + 합치기 전체 시간
     }
     - bbox 는 원본 이미지 기준 픽셀 좌표
+    - OK/NG 판정(is_defect · confidence)은 하지 않음 → Django ai_gateway 가 업무 규칙으로 판정
     """
     model = ai_model_get()
     cfg = roi_cfg_get()
 
-    start = time.perf_counter()
+    # 잠금을 얻은 뒤부터 잼 → 다른 요청을 기다린 시간은 inference_ms 에 안 들어감
+    with predict_lock:
+        start = time.perf_counter()
 
-    # Pillow(RGB) → OpenCV(BGR) : 학습 · 평가 때 cv2.imread 로 읽은 것과 같은 색 순서
-    img = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+        # Pillow(RGB) → OpenCV(BGR) : 학습 · 평가 때 cv2.imread 로 읽은 것과 같은 색 순서
+        img = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
 
-    # 1~2. 김치 영역 → 김치 창 고르기
-    all_tiles = make_tiles(make_mask(img, cfg), cfg)
-    tiles = [t for t in all_tiles if t[5]] or all_tiles
-    crops = [img[t[1]:t[3], t[0]:t[2]] for t in tiles]
+        # 1~2. 김치 영역 → 김치 창 고르기
+        all_tiles = make_tiles(make_mask(img, cfg), cfg)
+        tiles = [t for t in all_tiles if t[5]] or all_tiles
+        crops = [img[t[1]:t[3], t[0]:t[2]] for t in tiles]
 
-    # 3. 창마다 추론 → 원래 좌표로 옮기기 → 합치기
-    pred = []
-    for t, r in zip(tiles, model.predict(crops, imgsz=IMGSZ, conf=CONF, verbose=False)):
-        for c, s, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
-            pred.append((int(c), float(s), (b[0] + t[0], b[1] + t[1], b[2] + t[0], b[3] + t[1])))
-    merged = merge_boxes(pred)
+        # 3. 창마다 추론 → 원래 좌표로 옮기기 → 합치기
+        pred = []
+        for t, r in zip(tiles, model.predict(crops, imgsz=IMGSZ, conf=CONF, verbose=False)):
+            for c, s, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
+                pred.append((int(c), float(s), (b[0] + t[0], b[1] + t[1], b[2] + t[0], b[3] + t[1])))
+        merged = merge_boxes(pred)
 
-    inference_ms = round((time.perf_counter() - start) * 1000, 2)
+        inference_ms = round((time.perf_counter() - start) * 1000, 2)
 
     # 검출 박스 → JSON 으로 바꾸기 (점수 높은 순)
     detections = []
@@ -125,13 +129,8 @@ def ai_model_predict(image):
             "bbox": [round(v, 1) for v in box],
         })
 
-    # 이물로 볼 검출만 골라서 판정
-    defects = [d for d in detections if d["label"] not in NOT_DEFECT_CLASSES]
-
     return {
-        "is_defect": len(defects) > 0,
         "detections": detections,
-        "confidence": max((d["confidence"] for d in defects), default=0.0),
         "model_name": MODEL_NAME,
         "model": {
             "name": MODEL_BASE_NAME,
