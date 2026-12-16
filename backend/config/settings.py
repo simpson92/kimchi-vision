@@ -158,14 +158,14 @@ AUTH_USER_MODEL = 'accounts.User'
 
 # DRF 기본 설정
 # - 인증 순서: JWT(Authorization: Bearer 헤더) → 세션(Admin · 개발용)
-# - 기본 권한은 AllowAny, 로그인이 필요한 API 는 view 에서 IsAuthenticated 로 따로 막음
+# - 기본 권한은 IsAuthenticated : 새 API 에 권한을 빠뜨려도 열리지 않게. 누구나 쓰는 API 는 view 에서 AllowAny 로 따로 엶
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",
+        "rest_framework.permissions.IsAuthenticated",
     ],
 }
 
