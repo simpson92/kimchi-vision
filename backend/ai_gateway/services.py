@@ -27,7 +27,7 @@ def upload_open(image_file):
 
 def ai_server_predict(image, job_id=None):
     """
-    [AI 분석] FastAPI 서버(AI/)에 이미지를 보내고 결과를 받음
+    [AI 분석] FastAPI 서버(ai_service/)에 이미지를 보내고 결과를 받음
 
     입력 : Pillow 이미지
     출력 :

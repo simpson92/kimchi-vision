@@ -99,7 +99,7 @@ kimchi-vision/
 │   ├── images/                   실행 및 실험 증명 자료 (ERD · 화면 · 검증 캡처)
 │   ├── reference/                개발 과정 참고 문서 (공통개발규약.md)
 │   └── daily_csv/                팀 일일 작업 기록
-├── DRF/                          Django 웹 서버 (:8000)
+├── backend/                      Django 웹 서버 (:8000)
 │   ├── Dockerfile · .dockerignore  Backend 이미지 (django · worker 같이 씀)
 │   ├── config/                   settings.py · urls.py · celery.py (Celery 앱)
 │   ├── accounts/                 회원가입 · 로그인 · JWT
@@ -108,10 +108,10 @@ kimchi-vision/
 │   ├── dashboard/                원본 · 마트 · 관리자 통계
 │   ├── templates/                base.html · inspections/main.html
 │   └── static/                   css/style.css · js/api.js · auth.js · main.js
-├── AI/                           FastAPI AI 서버 (:8001)
+├── ai_service/                   FastAPI AI 서버 (:8001)
 │   ├── Dockerfile · .dockerignore  AI 이미지
 │   └── app/                      main.py · model.py · config.py
-└── kimchi/                       이전 교과 결과 (모델 학습 · 평가 · 라벨링 도구)
+└── AI/                           이전 교과 결과 (모델 학습 · 평가 · 라벨링 도구)
     └── detection-model/          학습 코드 · 결과 · 모델 (가중치 *.pt 는 Git 제외)
 ```
 
@@ -150,7 +150,7 @@ kimchi-vision/
 
 ### Docker 로 실행
 
-준비: Docker Desktop(WSL 연동) 또는 Docker Engine + Compose v2, 모델 `kimchi/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외, 팀원에게 받기). 레포 루트에서 실행합니다.
+준비: Docker Desktop(WSL 연동) 또는 Docker Engine + Compose v2, 모델 `AI/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외, 팀원에게 받기). 레포 루트에서 실행합니다.
 
 1. 환경변수 파일 만들기 → `.env` 를 열어 `DB_PASSWORD` · `POSTGRES_PASSWORD` 두 개만 정해서 적기 (`.env` 는 Git 에 안 올라감)
 
@@ -207,7 +207,7 @@ docker compose up -d
 
 - **`docker compose down -v` 는 쓰지 마세요** — DB 볼륨까지 지워집니다 (공통개발규약 DK-09).
 - PC 에 여는 포트: 8000(Django) · 8001(FastAPI) · 5434(DBeaver 로 컨테이너 DB 보기, PC 원래 DB 5432 와 구분). 다른 프로그램이 8000 · 8001 을 쓰고 있으면 먼저 끕니다.
-- 검사 사진은 PC 의 `DRF/media/`, 모델은 PC 의 `kimchi/detection-model/models/bundle/` 를 컨테이너가 그대로 씁니다 (이미지에 안 들어감).
+- 검사 사진은 PC 의 `backend/media/`, 모델은 PC 의 `AI/detection-model/models/bundle/` 를 컨테이너가 그대로 씁니다 (이미지에 안 들어감).
 - 검증 결과: [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md)
 
 아래부터는 **B. PC 에서 직접 실행** 방법입니다.
@@ -218,7 +218,7 @@ docker compose up -d
 - 모델 가중치 `final_best.pt` 를 아래 위치에 넣기 (`.pt` 는 NDA 라 Git 에 없음)
 
 ```
-kimchi/detection-model/models/final/final_best.pt
+AI/detection-model/models/final/final_best.pt
 ```
 
 | 모델 항목 | 내용 |
@@ -227,7 +227,7 @@ kimchi/detection-model/models/final/final_best.pt
 | 받는 곳 | 팀원에게 직접 받기 (교과 8 `models/final/final_best.pt`, 약 5.3MB) |
 | 맞는 파일인지 확인 | `sha256sum final_best.pt` → `029c0e92e59467fb…` 로 시작 |
 | 다른 위치에 둘 때 | 환경변수 `MODEL_PATH` 로 경로 지정 |
-| AI 서버 환경 | Python 3.12 · ultralytics 8.4.225 · torch 2.15.0 (CPU) · fastapi 0.165.0 (`AI/uv.lock` 고정) |
+| AI 서버 환경 | Python 3.12 · ultralytics 8.4.225 · torch 2.15.0 (CPU) · fastapi 0.165.0 (`ai_service/uv.lock` 고정) |
 
 ### DB 준비 (PostgreSQL, 처음 한 번)
 
@@ -252,10 +252,10 @@ sudo -u postgres createdb --owner=kimchi_app kimchi_vision
 - `--createdb` 는 `manage.py test` 가 테스트용 DB 를 만들고 지우는 데 필요합니다. 슈퍼유저 권한은 주지 않습니다.
 - WSL 을 다시 켜면 서버가 꺼져 있을 수 있습니다. 그때는 `sudo service postgresql start` 만 다시 합니다. 켜져 있는지는 `pg_lsclusters` 의 `online` 으로 확인합니다.
 
-접속 정보 파일을 만듭니다. `DRF/.env.example` 을 복사한 뒤 `DRF/.env` 의 `DB_PASSWORD` 에 위에서 정한 비밀번호를 넣습니다. `.env` 는 Git 에 올라가지 않습니다.
+접속 정보 파일을 만듭니다. `backend/.env.example` 을 복사한 뒤 `backend/.env` 의 `DB_PASSWORD` 에 위에서 정한 비밀번호를 넣습니다. `.env` 는 Git 에 올라가지 않습니다.
 
 ```bash
-cd DRF
+cd backend
 ```
 ```bash
 cp .env.example .env
@@ -290,7 +290,7 @@ redis-cli ping
 ### AI 서버 (FastAPI, 8001)
 
 ```bash
-cd AI
+cd ai_service
 ```
 ```bash
 uv sync
@@ -307,7 +307,7 @@ uv run uvicorn app.main:app --reload --port 8001
 ### 웹 서버 (Django, 8000)
 
 ```bash
-cd DRF
+cd backend
 ```
 ```bash
 uv sync
@@ -336,7 +336,7 @@ uv run python manage.py createsuperuser
 ### Celery Worker (검사 실행, 새 터미널)
 
 ```bash
-cd DRF
+cd backend
 ```
 ```bash
 uv run celery -A config worker -l info
