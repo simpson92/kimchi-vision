@@ -3,7 +3,7 @@ name: kimchi-vision
 services:
   django:
     build:
-      context: ./DRF
+      context: ./backend
       dockerfile: Dockerfile
     image: kimchi-backend:1.0
     command: python manage.py runserver 0.0.0.0:8000
@@ -18,7 +18,7 @@ services:
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
       AI_SERVER_URL: ${AI_SERVER_URL}
     volumes:
-      - ./DRF/media:/app/media
+      - ./backend/media:/app/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -37,7 +37,7 @@ services:
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
       AI_SERVER_URL: ${AI_SERVER_URL}
     volumes:
-      - ./DRF/media:/app/media
+      - ./backend/media:/app/media
     depends_on:
       django:
         condition: service_started
@@ -50,7 +50,7 @@ services:
 
   fastapi:
     build:
-      context: ./AI
+      context: ./ai_service
       dockerfile: Dockerfile
     image: kimchi-ai:1.0
     command: uvicorn app.main:app --host 0.0.0.0 --port 8001
@@ -59,7 +59,7 @@ services:
     environment:
       MODEL_PATH: ${MODEL_PATH}
     volumes:
-      - ./kimchi/detection-model/models/bundle:/models:ro
+      - ./AI/detection-model/models/bundle:/models:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
       interval: 10s
