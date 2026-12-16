@@ -17,6 +17,10 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
       AI_SERVER_URL: ${AI_SERVER_URL}
+      AI_MODEL_PATH: ${AI_MODEL_PATH}
+      AI_MODEL_KEY: ${AI_MODEL_KEY}
+      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ}
+      AI_MODEL_CONF: ${AI_MODEL_CONF}
     volumes:
       - ./backend/media:/app/media
     depends_on:
@@ -36,6 +40,10 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       CELERY_BROKER_URL: ${CELERY_BROKER_URL}
       AI_SERVER_URL: ${AI_SERVER_URL}
+      AI_MODEL_PATH: ${AI_MODEL_PATH}
+      AI_MODEL_KEY: ${AI_MODEL_KEY}
+      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ}
+      AI_MODEL_CONF: ${AI_MODEL_CONF}
     volumes:
       - ./backend/media:/app/media
     depends_on:
@@ -57,7 +65,10 @@ services:
     ports:
       - "127.0.0.1:8001:8001"
     environment:
-      MODEL_PATH: ${MODEL_PATH}
+      AI_MODEL_PATH: ${AI_MODEL_PATH}
+      AI_MODEL_KEY: ${AI_MODEL_KEY}
+      AI_MODEL_IMGSZ: ${AI_MODEL_IMGSZ}
+      AI_MODEL_CONF: ${AI_MODEL_CONF}
     volumes:
       - ./AI/detection-model/models/bundle:/models:ro
     healthcheck:

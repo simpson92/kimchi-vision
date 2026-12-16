@@ -22,7 +22,12 @@ from .serializers import (
     JobListInputSerializer,    # I2 목록 쿼리 검사 
     JobListOutputSerializer,         # I2 목록 한 줄 
 )
-from .services import InspectionError, inspection_queue, to_elapsed_ms   # 저장 · AI 호출 흐름은 services.py 에 모아 둠
+from .services import (
+    InspectionError,
+    ModelCompatibilityError,
+    inspection_queue,
+    to_elapsed_ms,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +94,11 @@ def job_create(request):
     #    Redis 실패면 Job 은 FAILED 로 남고 503 + job_id
     try:
         job = inspection_queue(request.user, serializer.validated_data["image"])
+    except ModelCompatibilityError as error:
+        return Response(
+            {"detail": str(error)},
+            status=status.HTTP_409_CONFLICT,
+        )
     except InspectionError as error:
         logger.warning(
             "event=response_sent job_id=%s status=%s duration_ms=%s",

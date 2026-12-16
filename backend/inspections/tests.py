@@ -139,7 +139,12 @@ class ModelDeleteRuleTests(TestCase):
 # 2. 추론 API : 결과가 DB 에 제대로 저장되는지
 # ─────────────────────────────────────────────
 
-@override_settings(MEDIA_ROOT=TEMP_MEDIA)
+@override_settings(
+    MEDIA_ROOT=TEMP_MEDIA,
+    AI_MODEL_KEY="kimchi-yolo11-exp001",
+    AI_MODEL_IMGSZ=1280,
+    AI_MODEL_CONF=0.25,
+)
 class InspectionRunApiTests(APITestCase):
     """
     [I1] 검사 접수 (비동기)
@@ -600,3 +605,71 @@ class HistoryPageTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertTemplateUsed(res, "inspections/history.html")
         self.assertIn("csrftoken", res.cookies)
+
+@override_settings(
+    AI_MODEL_KEY="kimchi-yolo11-exp001",
+    AI_MODEL_IMGSZ=1280,
+    AI_MODEL_CONF=0.25,
+)
+class ModelCompatibilityTests(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            "model_test", password="pw1234"
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_입력크기_불일치_차단(self):
+        AIModel.objects.create(
+            **{**MODEL_INFO, "imgsz": 640}
+        )
+
+        res = self.client.post(
+            "/inspections/api/jobs/",
+            {"image": make_image()},
+            format="multipart",
+        )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(InspectionJob.objects.count(), 0)
+
+    def test_신뢰도_불일치_차단(self):
+        AIModel.objects.create(
+            **{**MODEL_INFO, "conf_threshold": 0.5}
+        )
+
+        res = self.client.post(
+            "/inspections/api/jobs/",
+            {"image": make_image()},
+            format="multipart",
+        )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(InspectionJob.objects.count(), 0)
+
+    def test_비활성_모델_차단(self):
+        AIModel.objects.create(
+            **{**MODEL_INFO, "is_active": False}
+        )
+
+        res = self.client.post(
+            "/inspections/api/jobs/",
+            {"image": make_image()},
+            format="multipart",
+        )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(InspectionJob.objects.count(), 0)
+
+    def test_AI_응답_모델_불일치_차단(self):
+        from .services import (
+            ModelCompatibilityError,
+            ai_model_get_or_create,
+        )
+
+        with self.assertRaises(ModelCompatibilityError):
+            ai_model_get_or_create(
+                {**MODEL_INFO, "version": "wrong"}
+            )
+
+        self.assertEqual(AIModel.objects.count(), 0)
