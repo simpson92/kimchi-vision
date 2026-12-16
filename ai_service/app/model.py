@@ -12,7 +12,6 @@ from .config import (
     MODEL_NAME,
     MODEL_PATH,
     MODEL_VERSION,
-    NOT_DEFECT_CLASSES,
     ROI_CFG_PATH,
     WEIGHTS_PATH_LABEL,
 )
@@ -82,9 +81,7 @@ def ai_model_predict(image):
       3. 창마다 추론 → 원래 사진 좌표로 옮김 → 겹친 박스 합치기
     출력 :
     {
-        "is_defect": bool,
         "detections": [{"class_id": int, "label": str, "confidence": float, "bbox": [x1, y1, x2, y2]}],
-        "confidence": float,     # 이물 중 가장 높은 신뢰도
         "model_name": str,       # 화면 표시용 (예: kimchi-yolo11-bundle02_B)
         "model": {               # DB(AIModel) 기록용 : 실제로 추론에 쓴 모델 정보
             "name": str, "version": str, "weights_path": str, "imgsz": int, "conf_threshold": float,
@@ -92,6 +89,7 @@ def ai_model_predict(image):
         "inference_ms": float,   # 김치 영역 찾기 + 창 추론 + 합치기 전체 시간
     }
     - bbox 는 원본 이미지 기준 픽셀 좌표
+    - OK/NG 판정(is_defect · confidence)은 하지 않음 → Django ai_gateway 가 업무 규칙으로 판정
     """
     model = ai_model_get()
     cfg = roi_cfg_get()
@@ -125,13 +123,8 @@ def ai_model_predict(image):
             "bbox": [round(v, 1) for v in box],
         })
 
-    # 이물로 볼 검출만 골라서 판정
-    defects = [d for d in detections if d["label"] not in NOT_DEFECT_CLASSES]
-
     return {
-        "is_defect": len(defects) > 0,
         "detections": detections,
-        "confidence": max((d["confidence"] for d in defects), default=0.0),
         "model_name": MODEL_NAME,
         "model": {
             "name": MODEL_BASE_NAME,

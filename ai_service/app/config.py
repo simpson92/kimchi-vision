@@ -40,9 +40,5 @@ ROI_CFG_PATH = Path(os.getenv("ROI_CFG_PATH", AI_DIR / "configs" / "roi.yaml"))
 IMGSZ = 1280   # exp001 은 1280 으로 학습 · 평가했으므로 반드시 같은 값
 CONF = 0.25    # 팀 평가 기준 conf
 
-# 검출되어도 "이물"로 판정하지 않을 클래스
-# 팀 기준이 정해지면 여기에 추가합니다. 예) {"green_onion_pepper"}
-NOT_DEFECT_CLASSES: set[str] = set()
-
 # 업로드 최대 용량 (DRF 와 같은 10MB)
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
