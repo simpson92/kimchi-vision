@@ -4,6 +4,7 @@ import time
 import uuid
 from pathlib import Path
 
+from django.conf import settings
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
@@ -67,13 +68,58 @@ def device_get_web_upload():
     )
     return device
 
+class ModelCompatibilityError(Exception):
+    """AI 모델 설정 불일치."""
+    pass
+
+
+def ai_model_check_config(name, version, imgsz, conf_threshold):
+    """모델 정보와 환경변수 설정의 일치 여부를 검사한다."""
+    model_key = f"{name}-{version}"
+
+    if model_key != settings.AI_MODEL_KEY:
+        raise ModelCompatibilityError("AI 모델 식별자가 일치하지 않습니다.")
+
+    if imgsz != settings.AI_MODEL_IMGSZ:
+        raise ModelCompatibilityError("AI 모델 입력 크기가 일치하지 않습니다.")
+
+    if conf_threshold != settings.AI_MODEL_CONF:
+        raise ModelCompatibilityError("AI 모델 신뢰도 설정이 일치하지 않습니다.")
+
+
+def ai_model_check_registered():
+    """현재 실행 모델이 DB에 등록되어 있다면 호환성을 검사한다."""
+    name, version = settings.AI_MODEL_KEY.rsplit("-", 1)
+
+    ai_model = AIModel.objects.filter(
+        name=name,
+        version=version,
+    ).first()
+
+    if ai_model is None:
+        return
+
+    if not ai_model.is_active:
+        raise ModelCompatibilityError("사용 중지된 AI 모델입니다.")
+
+    ai_model_check_config(
+        ai_model.name,
+        ai_model.version,
+        ai_model.imgsz,
+        ai_model.conf_threshold,
+    )
+
 
 def ai_model_get_or_create(model_info):
-    """
-    [AI 모델 기록]
-    - AI 서버가 알려준 name + version 으로 찾고, 처음 보는 버전이면 새로 등록
-    - 그래서 AI 서버에서 모델을 바꾸면(MODEL_VERSION) DB 에도 새 버전이 자동으로 생김
-    """
+    """AI 모델 설정을 검증하고 기존 모델을 조회하거나 신규 등록한다."""
+    # AI 서버 응답이 현재 실행 설정과 일치하는지 검증한다.
+    ai_model_check_config(
+        model_info["name"],
+        model_info["version"],
+        model_info["imgsz"],
+        model_info["conf_threshold"],
+    )
+
     ai_model, _ = AIModel.objects.get_or_create(
         name=model_info["name"],
         version=model_info["version"],
@@ -83,6 +129,19 @@ def ai_model_get_or_create(model_info):
             "conf_threshold": model_info["conf_threshold"],
         },
     )
+
+    if not ai_model.is_active:
+        raise ModelCompatibilityError("사용 중지된 AI 모델입니다.")
+
+    # get_or_create는 기존 레코드의 defaults를 갱신하지 않으므로
+    # 실제 DB에 등록된 모델 설정도 별도로 검증한다.
+    ai_model_check_config(
+        ai_model.name,
+        ai_model.version,
+        ai_model.imgsz,
+        ai_model.conf_threshold,
+    )
+
     return ai_model
 
 
@@ -231,6 +290,8 @@ def inspection_queue(user, image_file):
     from .tasks import inspection_run_task   # tasks.py 가 services 를 import 하므로 여기서 불러옴 (순환 import 방지)
 
     start = time.perf_counter()
+
+    ai_model_check_registered()
 
     img_path, _ = upload_create(image_file)
     job = InspectionJob.objects.create(user=user, img_path=img_path)
