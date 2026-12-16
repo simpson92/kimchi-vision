@@ -27,7 +27,8 @@ services:
 
   worker:
     image: kimchi-backend:1.0
-    command: celery -A config worker -l info
+    # 동시에 2개까지 : AI 추론은 predict_lock 으로 1건씩이라 더 늘려도 빨라지지 않음 (나머지는 Redis 에서 대기)
+    command: celery -A config worker -l info --concurrency 2
     environment:
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}

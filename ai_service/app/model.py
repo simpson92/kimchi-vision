@@ -1,3 +1,4 @@
+import threading
 import time
 from functools import lru_cache
 
@@ -16,6 +17,9 @@ from .config import (
     WEIGHTS_PATH_LABEL,
 )
 from .roi_mask import load_cfg, make_mask, make_tiles
+
+# 추론은 한 번에 1건만 (Worker 여러 개가 같은 모델 객체를 동시에 쓰지 않게)
+predict_lock = threading.Lock()
 
 
 @lru_cache(maxsize=1)
@@ -94,24 +98,26 @@ def ai_model_predict(image):
     model = ai_model_get()
     cfg = roi_cfg_get()
 
-    start = time.perf_counter()
+    # 잠금을 얻은 뒤부터 잼 → 다른 요청을 기다린 시간은 inference_ms 에 안 들어감
+    with predict_lock:
+        start = time.perf_counter()
 
-    # Pillow(RGB) → OpenCV(BGR) : 학습 · 평가 때 cv2.imread 로 읽은 것과 같은 색 순서
-    img = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+        # Pillow(RGB) → OpenCV(BGR) : 학습 · 평가 때 cv2.imread 로 읽은 것과 같은 색 순서
+        img = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
 
-    # 1~2. 김치 영역 → 김치 창 고르기
-    all_tiles = make_tiles(make_mask(img, cfg), cfg)
-    tiles = [t for t in all_tiles if t[5]] or all_tiles
-    crops = [img[t[1]:t[3], t[0]:t[2]] for t in tiles]
+        # 1~2. 김치 영역 → 김치 창 고르기
+        all_tiles = make_tiles(make_mask(img, cfg), cfg)
+        tiles = [t for t in all_tiles if t[5]] or all_tiles
+        crops = [img[t[1]:t[3], t[0]:t[2]] for t in tiles]
 
-    # 3. 창마다 추론 → 원래 좌표로 옮기기 → 합치기
-    pred = []
-    for t, r in zip(tiles, model.predict(crops, imgsz=IMGSZ, conf=CONF, verbose=False)):
-        for c, s, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
-            pred.append((int(c), float(s), (b[0] + t[0], b[1] + t[1], b[2] + t[0], b[3] + t[1])))
-    merged = merge_boxes(pred)
+        # 3. 창마다 추론 → 원래 좌표로 옮기기 → 합치기
+        pred = []
+        for t, r in zip(tiles, model.predict(crops, imgsz=IMGSZ, conf=CONF, verbose=False)):
+            for c, s, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
+                pred.append((int(c), float(s), (b[0] + t[0], b[1] + t[1], b[2] + t[0], b[3] + t[1])))
+        merged = merge_boxes(pred)
 
-    inference_ms = round((time.perf_counter() - start) * 1000, 2)
+        inference_ms = round((time.perf_counter() - start) * 1000, 2)
 
     # 검출 박스 → JSON 으로 바꾸기 (점수 높은 순)
     detections = []
