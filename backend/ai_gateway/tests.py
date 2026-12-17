@@ -195,6 +195,7 @@ class AiResponseValidationTests(SimpleTestCase):
         self.assertFalse(result["is_defect"])
         self.assertEqual(result["confidence"], 0.0)
 
+
 @override_settings(
     AI_USE_MOCK=True,
     AI_MOCK_MODEL_KEY="kimchi-mock-v1",

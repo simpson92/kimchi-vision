@@ -108,6 +108,7 @@ def ai_response_validate(data):
         if not (0 <= x1 < x2 and 0 <= y1 < y2):
             raise AIServerError("Bounding Box 좌표 범위가 올바르지 않습니다.")
 
+
 def mock_predict():
     """테스트 및 CI용 가짜 AI 추론 응답을 생성한다."""
     name, version = settings.AI_MOCK_MODEL_KEY.rsplit("-", 1)
