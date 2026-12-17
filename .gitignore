@@ -9,3 +9,5 @@ db.sqlite3
 *.onnx
 *:Zone.Identifier
 media/
+# Lakehouse generated data
+**/lakehouse/
