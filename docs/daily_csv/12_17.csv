@@ -1,0 +1,8 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-17,심준형,Done,PR 리뷰 · 머지,12/15 데일리 보완(#56) · HTML 오류 응답 정리 · 첫 polling 0.3초(#57) · L-2 H-5 AI 응답 유효성 검증(#58) · L-1 Lakehouse 관리 명령어 이식(#59) · L-4 Mock 모델 이식(#60) 머지,완료,PR #56 · #57 · #58 · #59 · #60
+2026-12-17,심준형,Fix,Mock 설정 예시 추가 · 빈 줄 정리,.env.example 에 AI_USE_MOCK=false 추가 · ai_gateway services · tests · inspections tests 함수 사이 빈 줄 정리,완료,PR #61 · 11f89cc
+2026-12-17,김하민,Docs,12/15 데일리 CSV 보완,12_15.csv 에 심준형 12/15 작업 행 추가 (Celery · Redis · 비동기 전환 · Docker Compose 등),완료,PR #56 · 76e588d
+2026-12-17,박건,Fix,HTML 오류 응답 메시지 · 첫 polling 단축,서버가 HTML 오류 페이지로 응답할 때 화면 메시지 정리 (api.js) · 접수 후 첫 상태 확인(polling)을 0.3초로 단축 (main.js),완료,PR #57 · 8aa531c
+2026-12-17,이승훈,Done,AI 응답 유효성 검증 · 실패 처리 (L-2 · H-5),ai_response_validate 추가 · 모델 식별자 · 입력 크기 · 신뢰도 설정 · 추론 시간 · 검출 클래스(AI_VALID_CLASSES 6종) · 신뢰도 · Bounding Box 좌표 검사 · 틀리면 AIServerError 로 실패 처리 · 테스트 추가,완료,PR #58 · cebba9b · 547555c
+2026-12-17,이승훈,Done,Lakehouse 관리 명령어 이식 (L-1),dashboard 관리 명령어 export_bronze · build_silver · build_mart_daily · build_mart_defect · validate_silver · validate_marts · mart_utils · test_lakehouse 테스트 · requirements · uv.lock 갱신,완료,PR #59 · ad07036
+2026-12-17,이승훈,Done,Mock 모델 이식 (L-4),AI_USE_MOCK 설정 (테스트 · CI 전용 · 모델 키 kimchi-mock-v1) · mock_predict 로 AI 서버 없이 검사 흐름 검증 · 테스트 추가,완료,PR #60 · f760ed4

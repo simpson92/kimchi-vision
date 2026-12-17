@@ -1,0 +1,11 @@
+날짜,작성자,구분,항목,세부내용,상태,관련
+2026-12-16,심준형,Docs,조원 레포 3개 비교 · 통합 기준 결정,준형 · 승훈 · 건 레포 비교 (테스트 수 · docs 구조 · PR 이력 · 강점) · simpson92 레포 기준으로 통합 확정 · 가져올 목록 정리 (승훈 L-1 ~ 4 · 건 H-1 ~ 10 · H-8 폴더 이름 변경부터),완료,팀 통합 목록 문서
+2026-12-16,심준형,Refactor,폴더 구조 최종 산출물 기준으로 변경 (H-8),DRF → backend · AI → ai_service · kimchi → AI · 변경 후 테스트 84개 통과 · Docker Compose 실행 · 검사 job27 SUCCESS 확인,완료,PR #51 · bb718e3
+2026-12-16,심준형,Docs,팀원 공유 묶음,Docker DB 백업(dump) · media 압축 · 모델 파일 · 팀원용 실행 안내문(.env · 계정 · 실행 순서 · 규칙) · 폴더 변경 후 pull 및 깃 밖 파일 이동 안내,완료,kimchi_team_20261216.zip
+2026-12-16,심준형,Done,PR 리뷰 · 머지,12/15 데일리(#50) · 원본 이미지 전송 · 판정 Django 이동(#52) · L-3 모델 설정 환경변수화(#53) · AI 추론 잠금 · Worker 2개(#54) · 기본 권한 IsAuthenticated · 관리자 읽기 전용(#55) 머지,완료,PR #50 · #52 · #53 · #54 · #55
+2026-12-16,심준형,Todo,기술문서 강사님 양식으로 다시 쓰기,강사님 문서작성기준 시트 5개 탭 (API명세서 · 기능정의서 · DB설계서 · 화면설계서 · 실행검증및연결도) 확인 · API 명세서는 설명글 없이 표 중심,예정,문서작성기준 시트
+2026-12-16,박건,Refactor,AI 서버 원본 이미지 전송 · 판정 Django 이동 (H),AI 서버에 원본 이미지 그대로 전송 · OK / NG 판정을 AI 서버에서 Django(inspections services)로 이동 · ai_gateway 테스트 갱신,완료,PR #52 · 6a3d580
+2026-12-16,박건,Fix,AI 추론 잠금 · Worker 동시 실행 2개 (H),FastAPI model.py 에 predict_lock 추가 (추론은 한 번에 1건 · 잠금 대기 시간은 inference_ms 에서 제외) · compose Worker 동시 실행 2개 · README 반영,완료,PR #54 · d11b51b
+2026-12-16,박건,Refactor,DRF 기본 권한 · 관리자 읽기 전용 (H),DRF 기본 권한 AllowAny → IsAuthenticated (누구나 쓰는 API 만 AllowAny) · 검사 기록 관리자 화면 읽기 전용 · 테스트 추가,완료,PR #55 · 22eb79a
+2026-12-16,이승훈,Done,AI 모델 설정 환경변수화 · 호환성 검증 (L-3),MODEL_PATH → AI_MODEL_PATH · AI_MODEL_KEY · AI_MODEL_IMGSZ · AI_MODEL_CONF 환경변수 · 모델 호환 안 되면 409 (ModelCompatibilityError) · 테스트 추가,완료,PR #53 · 0cb75b4
+2026-12-16,이승훈,Fix,L-3 검토 의견 반영 · main 병합,검토 의견 반영 (config · model · compose 정리) · 최신 main(#52 · #54 · #55) 병합 · 테스트 충돌 해결,완료,PR #53 · 361e68f · e8a469d
