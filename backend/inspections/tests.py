@@ -179,6 +179,44 @@ class InspectionRunApiTests(APITestCase):
         self.assertEqual(res.status_code, 401)
         self.assertEqual(InspectionJob.objects.count(), 0)
 
+    @patch("ai_gateway.services.requests.post")
+    def test_잘못된_AI_응답이면_FAILED_로_남음(self, mock_post):
+        from ai_gateway.tests import AI_RESPONSE, make_fake_response
+        from copy import deepcopy
+
+        cases = [
+            ("confidence", 1.5, "검출 신뢰도"),
+            ("bbox", [50, 20, 10, 60], "Bounding Box"),
+            ("model_name", "wrong-model", "모델 식별자"),
+        ]
+
+        for field, value, expected_error in cases:
+            with self.subTest(field=field):
+                data = deepcopy(AI_RESPONSE)
+
+                if field == "model_name":
+                    data[field] = value
+                else:
+                    data["detections"][0][field] = value
+
+                mock_post.return_value = make_fake_response(data)
+
+                with self.assertLogs("inspections.services", level="ERROR"):
+                    res = self.post_image()
+
+                self.assertEqual(res.status_code, 202)
+
+                job = InspectionJob.objects.get(pk=res.data["job_id"])
+
+                self.assertEqual(job.status, InspectionJob.Status.FAILED)
+                self.assertIn(expected_error, job.error_msg)
+                self.assertIsNone(job.ai_model)
+
+                self.assertEqual(InferenceEvent.objects.count(), 0)
+                self.assertEqual(DetectionResult.objects.count(), 0)
+                self.assertEqual(LakehouseRaw.objects.count(), 0)
+                self.assertEqual(InspectionMart.objects.count(), 0)
+                self.assertEqual(AIModel.objects.count(), 0)
     @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)
     def test_접수하면_202_이고_Worker_가_NG_로_전부_저장(self, mock_ai):
         res = self.post_image("김치 사진.jpg")

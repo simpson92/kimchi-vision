@@ -192,6 +192,16 @@ AI_MODEL_CONF = float(os.getenv("AI_MODEL_CONF", "0.25"))
 # 팀 기준이 정해지면 여기에 추가합니다. 예) {"green_onion_pepper"}
 NOT_DEFECT_CLASSES: set[str] = set()
 
+# AI 응답에서 허용하는 검출 클래스
+AI_VALID_CLASSES = {
+    "leaf_paper",
+    "plastic_stone_metal",
+    "branch",
+    "insect",
+    "disease_browning",
+    "green_onion_pepper",
+}
+
 # 로그 설정 (10회차) : 터미널에 "시간 레벨 [어느 파일] 내용" 모양으로 찍음
 LOGGING = {
     "version": 1,

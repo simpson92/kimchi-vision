@@ -6,6 +6,7 @@ ai_gateway 테스트 : FastAPI 서버 호출 통로
 """
 
 import io
+from copy import deepcopy
 from unittest.mock import MagicMock, patch
 
 import requests
@@ -33,6 +34,11 @@ def make_fake_response(json_data):
     return res
 
 
+@override_settings(
+    AI_MODEL_KEY="kimchi-yolo11-exp001",
+    AI_MODEL_IMGSZ=1280,
+    AI_MODEL_CONF=0.25,
+)
 class AiServerPredictTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 SimpleTestCase (더 빠름)
     def setUp(self):
         self.original = b"original-image-bytes"
@@ -91,3 +97,100 @@ class AiServerPredictTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 S
 
         with self.assertRaisesMessage(AIServerError, "재시작"):
             ai_server_predict(self.image)
+
+@override_settings(
+    AI_MODEL_KEY="kimchi-yolo11-exp001",
+    AI_MODEL_IMGSZ=1280,
+    AI_MODEL_CONF=0.25,
+)
+class AiResponseValidationTests(SimpleTestCase):
+    def setUp(self):
+        self.image = io.BytesIO(b"original-image-bytes")
+        self.data = deepcopy(AI_RESPONSE)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_잘못된_응답_구조_차단(self, mock_post):
+        mock_post.return_value = make_fake_response([])
+
+        with self.assertRaises(AIServerError):
+            ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_잘못된_검출_목록_차단(self, mock_post):
+        self.data["detections"] = {}
+        mock_post.return_value = make_fake_response(self.data)
+
+        with self.assertRaises(AIServerError):
+            ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_허용되지_않은_클래스_차단(self, mock_post):
+        self.data["detections"][0]["label"] = "unknown_class"
+        mock_post.return_value = make_fake_response(self.data)
+
+        with self.assertRaises(AIServerError):
+            ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_잘못된_신뢰도_차단(self, mock_post):
+        for value in [-0.1, 1.1, float("nan"), float("inf"), True, "0.9"]:
+            with self.subTest(value=value):
+                self.data["detections"][0]["confidence"] = value
+                mock_post.return_value = make_fake_response(self.data)
+
+                with self.assertRaises(AIServerError):
+                    ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_잘못된_BBox_차단(self, mock_post):
+        for bbox in [
+            [10, 20, 30],
+            [-1, 20, 50, 60],
+            [50, 20, 10, 60],
+            [10, 60, 50, 20],
+            [10, 20, 10, 60],
+            [10, 20, float("inf"), 60],
+            [10, 20, "50", 60],
+        ]:
+            with self.subTest(bbox=bbox):
+                self.data["detections"][0]["bbox"] = bbox
+                mock_post.return_value = make_fake_response(self.data)
+
+                with self.assertRaises(AIServerError):
+                    ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_잘못된_추론_시간_차단(self, mock_post):
+        for value in [-1, float("nan"), float("inf"), "35.2"]:
+            with self.subTest(value=value):
+                self.data["inference_ms"] = value
+                mock_post.return_value = make_fake_response(self.data)
+
+                with self.assertRaises(AIServerError):
+                    ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_모델_식별자_불일치_차단(self, mock_post):
+        self.data["model_name"] = "wrong-model"
+        mock_post.return_value = make_fake_response(self.data)
+
+        with self.assertRaises(AIServerError):
+            ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_모델_버전_불일치_차단(self, mock_post):
+        self.data["model"]["version"] = "wrong"
+        mock_post.return_value = make_fake_response(self.data)
+
+        with self.assertRaises(AIServerError):
+            ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_검출_결과가_없으면_OK(self, mock_post):
+        self.data["detections"] = []
+        mock_post.return_value = make_fake_response(self.data)
+
+        result = ai_server_predict(self.image)
+
+        self.assertFalse(result["is_defect"])
+        self.assertEqual(result["confidence"], 0.0)
