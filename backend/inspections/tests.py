@@ -731,6 +731,7 @@ class AdminReadOnlyTests(TestCase):
     def test_장치는_관리자_화면에서_추가할_수_있다(self):
         self.assertEqual(self.client.get("/admin/inspections/device/add/").status_code, 200)
 
+
 @override_settings(
     AI_USE_MOCK=True,
     AI_MOCK_MODEL_KEY="kimchi-mock-v1",
