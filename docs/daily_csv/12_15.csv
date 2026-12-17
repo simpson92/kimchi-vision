@@ -1,5 +1,15 @@
 날짜,작성자,구분,항목,세부내용,상태,관련
-2026-12-15,김하민,Done,합성데이터 제작 스크립트 올림,kimchi/aug_scripts/ 01 ~ 15 (사진 나눠 복사 · 갈변 HSV 미리보기 · 생성 · 재생성 · 갈변 · 파고추 · 나뭇가지 · 나뭇잎 · 벌레 Copy-Paste 미리보기 · 생성) · 사진 · 라벨은 NDA 라 제외 · main 이 아닌 브랜치로 푸시,완료,feat/aug-scripts · d456c01
+2026-12-15,심준형,Done,Celery · Redis Worker 실행 환경,Celery · Redis 설정 추가 (config/celery.py · settings · requirements) · Worker 연결 확인용 job_check_task,완료,PR #46 · 13818e0 · 7cc4001
+2026-12-15,심준형,Done,검사 상태 RUNNING · started_at,Job 상태에 RUNNING · 실행 시작 시각(started_at) 추가 · 마이그레이션 0003 · 이력 화면 상태 표시 반영,완료,PR #46 · 2ba20c9
+2026-12-15,심준형,Done,검사 접수 API · Worker 검사 작업,접수 API 추가(202 · Redis 실패 시 503) · 검사 흐름을 접수 / AI 처리 함수로 분리 · Worker 작업에서 RUNNING · started_at 기록 · 중복 실행 방지,완료,PR #46 · 6e03348 · 532eecf · 628cdb2
+2026-12-15,심준형,Done,AI 추론 bundle02_B 모델로 교체,AI 서버 추론을 bundle02_B 창 학습 모델로 교체 · 김치 영역(ROI) 창 훑기 + 박스 합치기 (roi_mask.py · configs/roi.yaml) · 12/14 동기 검사 로그(job_id 로 Django · FastAPI · 화면 시간 추적) 포함,완료,PR #46 · ca7c319 · 3eb5bf0
+2026-12-15,심준형,Done,검사 비동기 전환,검사 화면을 접수 후 상태 확인(polling) 방식으로 · 검사 API(I1)를 비동기 접수(202)로 전환 · 연습용 주소 · 테스트 작업 정리 · 테스트 갱신,완료,PR #48 · 87a9954 · bc2354a
+2026-12-15,심준형,Docs,비동기 문서 · 검증 기록,01 기능정의서 · 02 DB설계서 · 03 API명세서 · 04 화면설계서 · 05 실행검증(03 Redis_Celery 비동기 검증) · 공통개발규약 · README 반영 · 검증 캡처(Postman 202 · Worker 로그 · 실패 job),완료,PR #48 · 92350e5
+2026-12-15,심준형,Done,Docker Compose 실행 환경,Django · Worker · FastAPI · PostgreSQL · Redis 5개 서비스 compose.yaml · DRF / AI Dockerfile · .dockerignore · .env.example,완료,PR #49 · caedc9b
+2026-12-15,심준형,Docs,Docker 실행 검증 · 배포 보고서 (11회차),05 실행검증 04 Docker 실행 검증 · 통합 테스트 문서 번호 정리 · 10 서비스 배포 및 운영 보고서 · 공통개발규약 · README · 검증 캡처(서비스 로그 · job25 · DB · media),완료,PR #49 · 774cd1c
+2026-12-15,심준형,Done,PR 머지,합성데이터 스크립트(#47) · 검사 비동기(#48) 머지,완료,PR #47 · #48
+2026-12-15,김하민,Done,합성데이터 제작 스크립트 올림,kimchi/aug_scripts/ 01 ~ 15 (사진 나눠 복사 · 갈변 HSV 미리보기 · 생성 · 재생성 · 갈변 · 파고추 · 나뭇가지 · 나뭇잎 · 벌레 Copy-Paste 미리보기 · 생성) · 사진 · 라벨은 NDA 라 제외,완료,PR #47 · d456c01
+2026-12-15,김하민,Done,PR 리뷰 · 머지,AI 추론 교체 · Worker(#46) · Docker Compose(#49) 리뷰 후 머지,완료,PR #46 · #49
 2026-12-15,김하민,Docs,데이터 증강 결과 보고서,팀 공유용 3쪽 PDF · 처음 기획 vs 바뀐 점(변경 11개 + 이유) · 스플릿(학습 80 · Val 74 · Final Test 70 · 보존 G07 76 · Train 600) · 클래스별 증강 결과 · 증강 전후 박스 수,완료,데이터증강_결과보고_20261211.pdf
 2026-12-15,김하민,Todo,증강 160장 팀원 교차검수,기록표 aug_manifest_v2.csv 160장 모두 PENDING · 특히 옅은 갈변 cp 9장 · 옅은 나뭇잎 4장 · pep_11 · br_18 · 만든 사람 아닌 팀원이 PASS / REJECT,예정,aug_manifest_v2.csv
 2026-12-15,김하민,Todo,갈변 라벨 3장 확인,250411_133415890554 · 250424_112139655659 · 250411_134156935624 갈변 박스 안이 마른 잎 · 줄기처럼 보임 · 갈변 아니면 관련 증강 V_13 · cp_11 · pep_27 도 제외,예정,결정 10
