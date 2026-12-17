@@ -194,3 +194,39 @@ class AiResponseValidationTests(SimpleTestCase):
 
         self.assertFalse(result["is_defect"])
         self.assertEqual(result["confidence"], 0.0)
+
+@override_settings(
+    AI_USE_MOCK=True,
+    AI_MOCK_MODEL_KEY="kimchi-mock-v1",
+    AI_MODEL_KEY="kimchi-mock-v1",
+    AI_MODEL_IMGSZ=1280,
+    AI_MODEL_CONF=0.25,
+    NOT_DEFECT_CLASSES=set(),
+)
+class MockPredictTests(SimpleTestCase):
+
+    @patch("ai_gateway.services.requests.post")
+    def test_Mock_모드에서는_AI_서버를_호출하지_않음(self, mock_post):
+        image = io.BytesIO(b"test-image")
+
+        result = ai_server_predict(image)
+
+        mock_post.assert_not_called()
+        self.assertEqual(result["model_name"], "kimchi-mock-v1")
+        self.assertEqual(result["model"]["name"], "kimchi-mock")
+        self.assertEqual(result["model"]["version"], "v1")
+        self.assertEqual(result["inference_ms"], 0.0)
+        self.assertTrue(result["is_defect"])
+        self.assertEqual(result["confidence"], 0.93)
+        self.assertEqual(len(result["detections"]), 1)
+
+    @override_settings(NOT_DEFECT_CLASSES={"insect"})
+    @patch("ai_gateway.services.requests.post")
+    def test_Mock_모드에서도_기존_판정_규칙을_적용함(self, mock_post):
+        image = io.BytesIO(b"test-image")
+
+        result = ai_server_predict(image)
+
+        mock_post.assert_not_called()
+        self.assertFalse(result["is_defect"])
+        self.assertEqual(result["confidence"], 0.0)
