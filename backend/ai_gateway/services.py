@@ -1,3 +1,4 @@
+import math
 import requests
 from django.conf import settings
 
@@ -7,6 +8,105 @@ class AIServerError(Exception):
     AI 서버(FastAPI) 호출 실패
     - 서버가 꺼져 있음, 시간 초과, 서버 내부 에러 등
     """
+
+
+def ai_value_is_finite(value):
+    """유한한 숫자인지 확인한다."""
+    return (
+        type(value) in (int, float)
+        and math.isfinite(value)
+    )
+
+
+def ai_response_validate(data):
+    """AI 서버 응답의 구조와 값의 유효성을 검증한다."""
+    if not isinstance(data, dict):
+        raise AIServerError("AI 응답은 딕셔너리여야 합니다.")
+
+    # 모델 정보 검증
+    model = data.get("model")
+
+    if not isinstance(model, dict):
+        raise AIServerError(
+            "AI 모델 정보가 올바르지 않습니다. AI 서버를 최신 코드로 재시작하세요."
+        )
+
+    if data.get("model_name") != settings.AI_MODEL_KEY:
+        raise AIServerError("AI 응답 모델 식별자가 일치하지 않습니다.")
+
+    model_key = f"{model.get('name')}-{model.get('version')}"
+
+    if model_key != settings.AI_MODEL_KEY:
+        raise AIServerError("AI 응답 모델 이름 또는 버전이 일치하지 않습니다.")
+
+    if (
+        type(model.get("imgsz")) is not int
+        or model["imgsz"] != settings.AI_MODEL_IMGSZ
+    ):
+        raise AIServerError("AI 응답 모델 입력 크기가 일치하지 않습니다.")
+
+    conf_threshold = model.get("conf_threshold")
+
+    if (
+        not ai_value_is_finite(conf_threshold)
+        or conf_threshold != settings.AI_MODEL_CONF
+    ):
+        raise AIServerError("AI 응답 모델 신뢰도 설정이 일치하지 않습니다.")
+
+    weights_path = model.get("weights_path")
+
+    if not isinstance(weights_path, str) or not weights_path.strip():
+        raise AIServerError("AI 모델 가중치 경로가 올바르지 않습니다.")
+
+    # 추론 시간 검증
+    inference_ms = data.get("inference_ms")
+
+    if not ai_value_is_finite(inference_ms) or inference_ms < 0:
+        raise AIServerError("AI 추론 시간이 올바르지 않습니다.")
+
+    # 검출 결과 목록 검증
+    detections = data.get("detections")
+
+    if not isinstance(detections, list):
+        raise AIServerError("AI 검출 결과는 리스트여야 합니다.")
+
+    for detection in detections:
+        if not isinstance(detection, dict):
+            raise AIServerError("개별 검출 결과의 형식이 올바르지 않습니다.")
+
+        # 검출 클래스 검증
+        label = detection.get("label")
+
+        if not isinstance(label, str) or label not in settings.AI_VALID_CLASSES:
+            raise AIServerError(f"허용되지 않은 검출 클래스입니다: {label}")
+
+        class_id = detection.get("class_id")
+
+        if type(class_id) is not int or class_id < 0:
+            raise AIServerError("검출 클래스 ID가 올바르지 않습니다.")
+
+        # 신뢰도 검증
+        confidence = detection.get("confidence")
+
+        if (
+            not ai_value_is_finite(confidence)
+            or not 0 <= confidence <= 1
+        ):
+            raise AIServerError("검출 신뢰도가 올바르지 않습니다.")
+
+        # Bounding Box 검증
+        bbox = detection.get("bbox")
+
+        if not isinstance(bbox, list) or len(bbox) != 4:
+            raise AIServerError("Bounding Box는 좌표 4개여야 합니다.")
+
+        if not all(ai_value_is_finite(value) for value in bbox):
+            raise AIServerError("Bounding Box 좌표가 올바르지 않습니다.")
+
+        x1, y1, x2, y2 = bbox
+
+        if not (0 <= x1 < x2 and 0 <= y1 < y2):
+            raise AIServerError("Bounding Box 좌표 범위가 올바르지 않습니다.")
 
 
 def ai_server_predict(image_file, job_id=None):
@@ -49,6 +149,7 @@ def ai_server_predict(image_file, job_id=None):
     # - 응답에 값이 빠져 있으면(KeyError) AI 서버가 예전 코드로 실행 중인 경우가 대부분 → 재시작 안내
     try:
         data = response.json()
+        ai_response_validate(data)
         defects = [d for d in data["detections"] if d["label"] not in settings.NOT_DEFECT_CLASSES]
         return {
             "is_defect": len(defects) > 0,
