@@ -730,3 +730,79 @@ class AdminReadOnlyTests(TestCase):
 
     def test_장치는_관리자_화면에서_추가할_수_있다(self):
         self.assertEqual(self.client.get("/admin/inspections/device/add/").status_code, 200)
+
+@override_settings(
+    AI_USE_MOCK=True,
+    AI_MOCK_MODEL_KEY="kimchi-mock-v1",
+    AI_MODEL_KEY="kimchi-mock-v1",
+    AI_MODEL_IMGSZ=1280,
+    AI_MODEL_CONF=0.25,
+    NOT_DEFECT_CLASSES=set(),
+)
+class MockInspectionTests(APITestCase):
+
+    def setUp(self):
+        self.temp_media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.temp_media, ignore_errors=True)
+
+        media_settings = override_settings(MEDIA_ROOT=self.temp_media)
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+
+        self.user = User.objects.create_user(
+            "mock_user", password="pw1234"
+        )
+        self.client.force_authenticate(self.user)
+
+        patcher = patch(
+            "inspections.tasks.inspection_run_task.delay",
+            side_effect=lambda job_id, file_name:
+                inspection_run_queued(job_id, file_name),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_Mock_모델로_검사_결과를_저장함(self, mock_post):
+        res = self.client.post(
+            "/inspections/api/jobs/",
+            {"image": make_image()},
+            format="multipart",
+        )
+
+        # 검사 접수 및 AI 서버 미호출 확인
+        self.assertEqual(res.status_code, 202)
+        mock_post.assert_not_called()
+
+        # 검사 작업 성공 확인
+        job = InspectionJob.objects.get(pk=res.data["job_id"])
+        self.assertEqual(job.status, InspectionJob.Status.SUCCESS)
+
+        # Mock 모델 등록 확인
+        self.assertEqual(job.ai_model.name, "kimchi-mock")
+        self.assertEqual(job.ai_model.version, "v1")
+        self.assertEqual(job.ai_model.weights_path, "mock://no-weights")
+
+        # 검사 결과 및 검출 정보 확인
+        event = job.event
+        self.assertEqual(event.decision, "NG")
+        self.assertEqual(event.detection_count, 1)
+        self.assertEqual(event.confidence, 0.93)
+
+        detection = event.detections.get()
+        self.assertEqual(detection.class_name, "insect")
+        self.assertEqual(detection.class_id, 3)
+
+        # Lakehouse Raw 저장 확인
+        raw = event.raw
+        self.assertEqual(len(raw.file_sha256), 64)
+        self.assertEqual(
+            raw.raw_payload["model_name"], "kimchi-mock-v1"
+        )
+
+        # Mart 갱신 확인
+        mart = InspectionMart.objects.get(
+            date=event.recorded_at.astimezone().date()
+        )
+        self.assertEqual(mart.ng_count, 1)
+        self.assertEqual(mart.total_count, 1)

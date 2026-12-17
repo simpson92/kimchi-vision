@@ -108,6 +108,29 @@ def ai_response_validate(data):
         if not (0 <= x1 < x2 and 0 <= y1 < y2):
             raise AIServerError("Bounding Box 좌표 범위가 올바르지 않습니다.")
 
+def mock_predict():
+    """테스트 및 CI용 가짜 AI 추론 응답을 생성한다."""
+    name, version = settings.AI_MOCK_MODEL_KEY.rsplit("-", 1)
+
+    return {
+        "model_name": settings.AI_MOCK_MODEL_KEY,
+        "model": {
+            "name": name,
+            "version": version,
+            "weights_path": "mock://no-weights",
+            "imgsz": settings.AI_MODEL_IMGSZ,
+            "conf_threshold": settings.AI_MODEL_CONF,
+        },
+        "inference_ms": 0.0,
+        "detections": [
+            {
+                "class_id": 3,
+                "label": "insect",
+                "confidence": 0.93,
+                "bbox": [10.0, 10.0, 30.0, 30.0],
+            },
+        ],
+    }
 
 def ai_server_predict(image_file, job_id=None):
     """
@@ -128,38 +151,58 @@ def ai_server_predict(image_file, job_id=None):
     - 라이브 이벤트(이미지 들어오면 → 저장 → 분석)에서도 이 함수를 그대로 호출합니다.
     """
 
-    # 1️⃣ 원본 바이트를 그대로 보냄 (다시 압축하지 않음 → 학습 · 평가 때와 같은 입력)
-    # - serializer 검사 등에서 이미 읽었을 수 있어 처음 위치로 되돌림
-    image_file.seek(0)
+    # 1. Mock 또는 실제 AI 추론
+    if settings.AI_USE_MOCK:
+        data = mock_predict()
 
-    # 2️⃣ FastAPI 서버로 전송
-    try:
-        response = requests.post(
-            f"{settings.AI_SERVER_URL}/predict",
-            files={"image": ("image", image_file)},
-            headers={"X-Job-Id": str(job_id)} if job_id else {},
-            timeout=settings.AI_SERVER_TIMEOUT,
-        )
-        response.raise_for_status()
-    except requests.RequestException as error:
-        raise AIServerError(str(error)) from error
+    else:
+        # 원본 바이트를 그대로 전송
+        image_file.seek(0)
 
-    # 3️⃣ 필요한 값만 꺼내고 OK/NG 판정 (파일 이름 · 크기는 DRF 가 원본 기준으로 채움)
-    # - AI 서버는 검출만, "이물로 볼지"는 업무 규칙이라 Django 가 정함 (settings.NOT_DEFECT_CLASSES)
-    # - 응답에 값이 빠져 있으면(KeyError) AI 서버가 예전 코드로 실행 중인 경우가 대부분 → 재시작 안내
+        try:
+            response = requests.post(
+                f"{settings.AI_SERVER_URL}/predict",
+                files={"image": ("image", image_file)},
+                headers={"X-Job-Id": str(job_id)} if job_id else {},
+                timeout=settings.AI_SERVER_TIMEOUT,
+            )
+            response.raise_for_status()
+
+        except requests.RequestException as error:
+            raise AIServerError(str(error)) from error
+
+        try:
+            data = response.json()
+
+        except ValueError as error:
+            raise AIServerError(
+                f"AI 서버 응답 형식이 다릅니다 ({error}). "
+                "AI 서버를 최신 코드로 재시작하세요."
+            ) from error
+
+    # 2. 공통 응답 검증 및 OK/NG 판정
     try:
-        data = response.json()
         ai_response_validate(data)
-        defects = [d for d in data["detections"] if d["label"] not in settings.NOT_DEFECT_CLASSES]
+
+        defects = [
+            d for d in data["detections"]
+            if d["label"] not in settings.NOT_DEFECT_CLASSES
+        ]
+
         return {
             "is_defect": len(defects) > 0,
             "detections": data["detections"],
-            "confidence": max((d["confidence"] for d in defects), default=0.0),   # 이물 중 가장 높은 신뢰도
+            "confidence": max(
+                (d["confidence"] for d in defects),
+                default=0.0,
+            ),
             "model_name": data["model_name"],
             "model": data["model"],
             "inference_ms": data["inference_ms"],
         }
+
     except (ValueError, KeyError, TypeError) as error:
         raise AIServerError(
-            f"AI 서버 응답 형식이 다릅니다 ({error}). AI 서버를 최신 코드로 재시작하세요."
+            f"AI 서버 응답 형식이 다릅니다 ({error}). "
+            "AI 서버를 최신 코드로 재시작하세요."
         ) from error

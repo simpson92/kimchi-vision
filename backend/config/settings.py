@@ -183,8 +183,20 @@ SIMPLE_JWT = {
 AI_SERVER_URL = os.environ.get("AI_SERVER_URL", "http://127.0.0.1:8001")
 AI_SERVER_TIMEOUT = 15   # 초 (화면 main.js 추론 요청 20초보다 짧게)
 
+# Mock 모델 사용 설정 (테스트 및 CI 전용)
+AI_USE_MOCK = os.getenv("AI_USE_MOCK", "false").strip().lower() in (
+    "1", "true", "yes", "on"
+)
+
+AI_MOCK_MODEL_KEY = "kimchi-mock-v1"
+
 # AI 모델 호환성 검증 설정
-AI_MODEL_KEY = os.getenv("AI_MODEL_KEY", "kimchi-yolo11-bundle02_B")
+AI_MODEL_KEY = (
+    AI_MOCK_MODEL_KEY
+    if AI_USE_MOCK
+    else os.getenv("AI_MODEL_KEY", "kimchi-yolo11-bundle02_B")
+)
+
 AI_MODEL_IMGSZ = int(os.getenv("AI_MODEL_IMGSZ", "1280"))
 AI_MODEL_CONF = float(os.getenv("AI_MODEL_CONF", "0.25"))
 
