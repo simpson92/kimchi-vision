@@ -151,7 +151,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // ------------------------------
     // 상태 확인 (polling) : I3 GET /inspections/api/jobs/{job_id}/
-    // 1초마다 물어보고 SUCCESS · FAILED 가 되면 그 job 을 돌려줌, 1분 넘으면 null
+    // 첫 확인은 0.3초 뒤, 그다음부터 1초마다 물어보고 SUCCESS · FAILED 가 되면 그 job 을 돌려줌
+    // 60번 물어봐도 안 끝나면 null (약 1분)
     // ------------------------------
     const POLL_INTERVAL_MS = 1000;
     const POLL_MAX_COUNT = 60;
@@ -162,7 +163,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     async function pollJobStatus(jobId) {
         for (let count = 1; count <= POLL_MAX_COUNT; count++) {
-            await waitMs(POLL_INTERVAL_MS);
+            await waitMs(count === 1 ? 300 : POLL_INTERVAL_MS);   // 첫 확인만 빨리 → 결과가 덜 늦게 보임
             const response = await api.get(`/inspections/api/jobs/${jobId}/`);
             const job = response.data;
 
