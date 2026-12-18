@@ -152,7 +152,7 @@ kimchi-vision/
 
 준비: Docker Desktop(WSL 연동) 또는 Docker Engine + Compose v2, 모델 `AI/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외, 팀원에게 받기). 레포 루트에서 실행합니다.
 
-1. 환경변수 파일 만들기 → `.env` 를 열어 `DB_PASSWORD` · `POSTGRES_PASSWORD` · `GRAFANA_ADMIN_PASSWORD` 세 개를 정해서 적기 (`.env` 는 Git 에 안 올라감)
+1. 환경변수 파일 만들기 → `.env` 를 열어 `DB_PASSWORD` · `POSTGRES_PASSWORD` 두 개를 정해서 적기 (`GRAFANA_ADMIN_PASSWORD` 는 선택, 없으면 `admin`) (`.env` 는 Git 에 안 올라감)
 
 ```bash
 cp .env.example .env
@@ -201,14 +201,14 @@ docker compose up -d
 | --- | --- |
 | 상태 보기 (7개 Up, 3개 healthy) | `docker compose ps` |
 | 로그 보기 | `docker compose logs -f django worker fastapi` |
-| 테스트 (84개) | `docker compose run --rm django python manage.py test` |
+| 테스트 (114개) | `docker compose run --rm django python manage.py test` |
 | 끄기 (데이터 유지) | `docker compose down` |
 | 코드 고친 뒤 다시 | `docker compose up -d --build` |
 
 - **`docker compose down -v` 는 쓰지 마세요** — DB 볼륨까지 지워집니다 (공통개발규약 DK-09).
 - PC 에 여는 포트: 8000(Django) · 8001(FastAPI) · 5434(DBeaver 로 컨테이너 DB 보기, PC 원래 DB 5432 와 구분) · 9090(Prometheus) · 3000(Grafana). 다른 프로그램이 8000 · 8001 을 쓰고 있으면 먼저 끕니다.
 - 검사 사진은 PC 의 `backend/media/`, 모델은 PC 의 `AI/detection-model/models/bundle/` 를 컨테이너가 그대로 씁니다 (이미지에 안 들어감).
-- 모니터링 (12회차): `compose.override.yaml` 이 자동으로 합쳐져 Prometheus(http://127.0.0.1:9090) · Grafana(http://127.0.0.1:3000, `admin` / `.env` 의 `GRAFANA_ADMIN_PASSWORD`)도 같이 켜집니다. 수집 대상은 `monitoring/prometheus.yml`.
+- 모니터링 (12회차): `compose.override.yaml` 이 자동으로 합쳐져 Prometheus(http://127.0.0.1:9090) · Grafana(http://127.0.0.1:3000, `admin` / `.env` 의 `GRAFANA_ADMIN_PASSWORD`, 없으면 `admin`)도 같이 켜집니다. 수집 대상은 `monitoring/prometheus.yml`.
 - 검증 결과: [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md)
 
 아래부터는 **B. PC 에서 직접 실행** 방법입니다.
