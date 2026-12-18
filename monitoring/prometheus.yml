@@ -1,0 +1,14 @@
+# Prometheus 수집 대상 (12회차 모니터링)
+# - compose 안의 서비스 이름으로 찾아감 (django · fastapi)
+# - 5초마다 가져감 (기획서 v3)
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: django          # HTTP 요청 수 · 응답시간 · CPU · 메모리
+    static_configs:
+      - targets: ["django:8000"]
+
+  - job_name: fastapi         # CPU · 메모리
+    static_configs:
+      - targets: ["fastapi:8001"]

@@ -1,0 +1,27 @@
+# 모니터링 (12회차) : docker compose up 하면 compose.yaml 과 자동으로 합쳐짐
+# - Prometheus : 각 서비스의 /metrics 를 5초마다 가져와 저장 → http://127.0.0.1:9090
+# - Grafana    : Prometheus 숫자를 대시보드로 보기          → http://127.0.0.1:3000 (admin / .env 의 GRAFANA_ADMIN_PASSWORD)
+services:
+  prometheus:
+    image: prom/prometheus:v3.13.5
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - django
+      - fastapi
+
+  grafana:
+    image: grafana/grafana:13.3.0
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?.env 에 GRAFANA_ADMIN_PASSWORD 를 넣어 주세요}
+    volumes:
+      - grafana_data:/var/lib/grafana   # 만든 대시보드 · 데이터 소스 유지
+    depends_on:
+      - prometheus
+
+volumes:
+  grafana_data:

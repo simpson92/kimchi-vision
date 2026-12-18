@@ -807,3 +807,15 @@ class MockInspectionTests(APITestCase):
         )
         self.assertEqual(mart.ng_count, 1)
         self.assertEqual(mart.total_count, 1)
+
+
+class MetricsEndpointTests(TestCase):
+    """[모니터링] Prometheus 가 로그인 없이 /metrics 를 가져갈 수 있는지"""
+
+    def test_로그인_없이_metrics_조회(self):
+        self.client.get("/")   # 요청 1번 → HTTP 지표가 생김
+
+        response = self.client.get("/metrics")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("django_http_requests_total_by_method_total", response.content.decode())

@@ -4,8 +4,9 @@ import time
 from contextlib import asynccontextmanager
 from io import BytesIO
 
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Response, UploadFile
 from PIL import Image
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from .config import MAX_UPLOAD_BYTES, MODEL_NAME, MODEL_PATH
 from .model import ai_model_get, ai_model_predict
@@ -35,6 +36,16 @@ def health_api():
     - 서버가 켜져 있고 모델이 로드됐는지 확인
     """
     return {"status": "ok", "model_name": MODEL_NAME, "model_file": MODEL_PATH.name}
+
+
+@app.get("/metrics")
+def metrics_api():
+    """
+    [모니터링]
+    GET /metrics
+    - Prometheus 가 5초마다 가져가는 숫자 (지금은 CPU · 메모리 기본 지표)
+    """
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.post("/predict")
