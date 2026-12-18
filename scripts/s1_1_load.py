@@ -14,6 +14,7 @@ import getpass
 import json
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -48,7 +49,12 @@ def kimchi_login():
     username = input("아이디: ")
     password = getpass.getpass("비밀번호: ")
     body = json.dumps({"username": username, "password": password}).encode()
-    return api_request("/accounts/api/token/", body=body)["access"]
+    try:
+        return api_request("/accounts/api/token/", body=body)["access"]
+    except urllib.error.HTTPError as error:
+        if error.code == 401:
+            raise SystemExit("아이디 또는 비밀번호가 맞지 않습니다. (웹 로그인에 쓰는 계정)") from None
+        raise
 
 
 def kimchi_send(token, image):
