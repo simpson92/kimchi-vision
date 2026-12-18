@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 import requests
 from django.test import SimpleTestCase, override_settings
 
-from .services import AIServerError, ai_server_predict
+from .services import AIResponseError, AIServerError, ai_server_predict
 
 # 실제 AI 서버(/predict) 가 돌려주는 모양 (검출만, OK/NG 판정은 Django 가 함)
 AI_RESPONSE = {
@@ -97,6 +97,20 @@ class AiServerPredictTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 S
 
         with self.assertRaisesMessage(AIServerError, "재시작"):
             ai_server_predict(self.image)
+
+    @patch("ai_gateway.services.requests.post", side_effect=requests.ConnectionError("refused"))
+    def test_연결_실패는_응답_오류와_구분(self, mock_post):
+        with self.assertRaises(AIServerError) as ctx:
+            ai_server_predict(self.image)
+        self.assertNotIsInstance(ctx.exception, AIResponseError)
+
+    @patch("ai_gateway.services.requests.post")
+    def test_잘못된_응답은_AIResponseError(self, mock_post):
+        mock_post.return_value = make_fake_response([])
+
+        with self.assertRaises(AIResponseError):
+            ai_server_predict(self.image)
+
 
 @override_settings(
     AI_MODEL_KEY="kimchi-yolo11-exp001",

@@ -20,7 +20,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APITestCase
 
-from ai_gateway.services import AIServerError
+from ai_gateway.services import AIResponseError, AIServerError
 from dashboard.models import InspectionMart, LakehouseRaw
 
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
@@ -286,6 +286,17 @@ class InspectionRunApiTests(APITestCase):
         self.assertIn("connection refused", job.error_msg)
         self.assertIsNone(job.ai_model)                       # 어떤 모델인지 모르니 NULL
         self.assertEqual(InferenceEvent.objects.count(), 0)   # 실패한 요청에는 결과 없음
+
+    @patch("inspections.services.ai_server_predict", side_effect=AIResponseError("허용되지 않은 검출 클래스입니다: cat"))
+    def test_AI_응답이_잘못되면_연결_실패와_구분해서_FAILED_로_남음(self, mock_ai):
+        with self.assertLogs("inspections.services", level="ERROR"):
+            res = self.post_image()
+
+        self.assertEqual(res.status_code, 202)
+        job = InspectionJob.objects.get(pk=res.data["job_id"])
+        self.assertEqual(job.status, InspectionJob.Status.FAILED)
+        self.assertTrue(job.error_msg.startswith("AI 응답 오류"))   # "AI 서버 오류"(연결 실패)와 다르게 기록
+        self.assertEqual(InferenceEvent.objects.count(), 0)
 
     @patch("dashboard.services.LakehouseRaw.objects.create", side_effect=RuntimeError("디스크 가득"))
     @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)

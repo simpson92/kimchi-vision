@@ -9,7 +9,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 
-from ai_gateway.services import AIServerError, ai_server_predict
+from ai_gateway.services import AIResponseError, AIServerError, ai_server_predict
 from dashboard.services import mart_build_for, lakehouse_raw_create
 
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
@@ -191,6 +191,13 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
     logger.info("event=ai_request_start job_id=%s", job.pk)
     try:
         result = ai_server_predict(image_file, job_id=job.pk)
+    except AIResponseError as error:
+        logger.error(
+            "event=ai_response_invalid job_id=%s duration_ms=%s error=%s",
+            job.pk, to_elapsed_ms(ai_start), error,
+        )
+        job_mark_failed(job, f"AI 응답 오류: {error}", start)
+        raise InspectionError(job, "AI 서버 응답이 올바르지 않습니다. 관리자에게 문의해주세요.", 502) from error
     except AIServerError as error:
         logger.error(
             "event=ai_request_failed job_id=%s duration_ms=%s error=%s",

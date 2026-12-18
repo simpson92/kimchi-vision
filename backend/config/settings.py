@@ -214,6 +214,7 @@ AI_VALID_CLASSES = {
     "plastic_stone_metal",
     "branch",
     "insect",
+    "rubber_glove_unused",
     "disease_browning",
     "green_onion_pepper",
 }
@@ -234,8 +235,6 @@ LOGGING = {
         },
     },
     "loggers": {
-        "inspections": {"handlers": ["console"], "level": "INFO"},
-        "ai_gateway": {"handlers": ["console"], "level": "INFO"},
         "inspections": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "ai_gateway": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
