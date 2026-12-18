@@ -541,8 +541,8 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Django 응답 시간 p95 (접수 API 포함)",
-      "description": "django-prometheus 기본 지표",
+      "title": "Django 응답 시간 p95 (전체 요청)",
+      "description": "django-prometheus 기본 지표. Prometheus 의 /metrics 수집 · 화면 polling 까지 섞인 전체 요청 기준",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
