@@ -16,6 +16,7 @@ from .config import (
     ROI_CFG_PATH,
     WEIGHTS_PATH_LABEL,
 )
+from .metrics import AI_INFERENCE, AI_INFLIGHT, AI_LOCK_WAIT
 from .roi_mask import load_cfg, make_mask, make_tiles
 
 # 추론은 한 번에 1건만 (Worker 여러 개가 같은 모델 객체를 동시에 쓰지 않게)
@@ -99,8 +100,12 @@ def ai_model_predict(image):
     cfg = roi_cfg_get()
 
     # 잠금을 얻은 뒤부터 잼 → 다른 요청을 기다린 시간은 inference_ms 에 안 들어감
+    AI_INFLIGHT.inc()                          # P6 : lock 앞 줄에 1건 추가
+    wait_start = time.perf_counter()
     with predict_lock:
+        AI_INFLIGHT.dec()                      # 줄에서 빠져 추론 시작
         start = time.perf_counter()
+        AI_LOCK_WAIT.observe(start - wait_start)
 
         # Pillow(RGB) → OpenCV(BGR) : 학습 · 평가 때 cv2.imread 로 읽은 것과 같은 색 순서
         img = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
@@ -118,6 +123,7 @@ def ai_model_predict(image):
         merged = merge_boxes(pred)
 
         inference_ms = round((time.perf_counter() - start) * 1000, 2)
+        AI_INFERENCE.observe(inference_ms / 1000)
 
     # 검출 박스 → JSON 으로 바꾸기 (점수 높은 순)
     detections = []
