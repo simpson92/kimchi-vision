@@ -26,6 +26,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def images_load(folder, count):
     """레포 밖 폴더에서 사진을 이름순으로 count 장 (모자라면 처음부터 다시 씀)"""
     folder = Path(folder).expanduser().resolve()
+    if not folder.is_dir():
+        raise SystemExit(f"사진 폴더가 없습니다: {folder}\n(WSL 에서는 C:\\Users\\... 대신 /mnt/c/Users/... 처럼 적고, 파일이 아니라 폴더를 줍니다)")
     if folder.is_relative_to(REPO_ROOT):
         raise SystemExit("김치 사진은 NDA 라 레포 밖 폴더만 씁니다.")
     files = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png"))
