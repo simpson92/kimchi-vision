@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import requests
 from django.test import SimpleTestCase, override_settings
+from prometheus_client import REGISTRY
 
 from .services import AIResponseError, AIServerError, ai_server_predict
 
@@ -89,6 +90,16 @@ class AiServerPredictTests(SimpleTestCase):   # DB 를 안 쓰는 테스트는 S
     def test_AI_서버가_꺼져_있으면_AIServerError(self, mock_post):
         with self.assertRaises(AIServerError):
             ai_server_predict(self.image)
+
+    def test_실패_원인별로_숫자가_늘어남(self):
+        """[모니터링 P5] timeout · connection 을 따로 셈"""
+        for error, reason in [(requests.ReadTimeout("15초"), "timeout"), (requests.ConnectionError("꺼짐"), "connection")]:
+            before = REGISTRY.get_sample_value("kimchi_ai_call_errors_total", {"reason": reason}) or 0
+            with patch("ai_gateway.services.requests.post", side_effect=error):
+                with self.assertRaises(AIServerError):
+                    ai_server_predict(self.image)
+            after = REGISTRY.get_sample_value("kimchi_ai_call_errors_total", {"reason": reason})
+            self.assertEqual(after - before, 1)
 
     @patch("ai_gateway.services.requests.post")
     def test_예전_AI_서버_응답이면_재시작_안내(self, mock_post):

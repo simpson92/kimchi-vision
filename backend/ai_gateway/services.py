@@ -1,6 +1,11 @@
 import math
 import requests
 from django.conf import settings
+from prometheus_client import Counter
+
+# [모니터링 P5] AI 서버 호출 실패를 원인별로 셈 (timeout · connection · http)
+# - AI 서버가 꺼지면 FastAPI 는 아무것도 못 남기므로 부르는 쪽(Worker)에서 셈
+AI_CALL_ERRORS = Counter("kimchi_ai_call_errors_total", "AI 서버 호출 실패 (원인별)", ["reason"])
 
 
 class AIServerError(Exception):
@@ -178,6 +183,14 @@ def ai_server_predict(image_file, job_id=None):
             response.raise_for_status()
 
         except requests.RequestException as error:
+            # 연결 시간 초과(ConnectTimeout)는 Timeout 이면서 ConnectionError 라서 timeout 을 먼저 봄
+            if isinstance(error, requests.Timeout):
+                reason = "timeout"
+            elif isinstance(error, requests.ConnectionError):
+                reason = "connection"
+            else:
+                reason = "http"   # 4xx · 5xx 응답
+            AI_CALL_ERRORS.labels(reason=reason).inc()
             raise AIServerError(str(error)) from error
 
         try:

@@ -2,6 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from inspections import views as inspection_views
+from inspections.pipeline_metrics import pipeline_metrics_view
 
 urlpatterns = [
     path('', inspection_views.main_page, name='main-page'),   # 메인 화면 (= 검사 화면)
@@ -11,6 +12,7 @@ urlpatterns = [
     path('inspections/', include('inspections.urls')),         # 검사 API
     path('dashboard/', include('dashboard.urls')),
     path('', include('django_prometheus.urls')),               # /metrics (Prometheus 가 5초마다 가져감)
+    path('pipeline-metrics', pipeline_metrics_view),           # P3 Redis 큐 길이 · DB 상태별 작업 수
 ]
 
 # 공개 /media/ 주소는 두지 않음 (NDA)

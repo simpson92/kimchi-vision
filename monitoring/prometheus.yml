@@ -10,6 +10,15 @@ scrape_configs:
     static_configs:
       - targets: ["django:8000"]
 
+  - job_name: pipeline        # P3 Redis 큐 길이 · DB 상태별 작업 수 (가져갈 때마다 새로 조회)
+    metrics_path: /pipeline-metrics
+    static_configs:
+      - targets: ["django:8000"]
+
+  - job_name: worker          # P2~P5 중 Worker 에서 재는 것 (대기 · 전체 시간 · 완료 · AI 호출 실패)
+    static_configs:
+      - targets: ["worker:9101"]
+
   - job_name: ai              # FastAPI · CPU · 메모리
     static_configs:
       - targets: ["fastapi:8001"]
