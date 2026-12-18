@@ -29,6 +29,8 @@ django==6.1.3
     #   djangorestframework
     #   djangorestframework-simplejwt
     #   drf
+django-prometheus==2.4.0
+    # via drf
 djangorestframework==3.18.3
     # via
     #   djangorestframework-simplejwt
@@ -47,6 +49,10 @@ pandas==3.1.2
     # via drf
 pillow==13.0.0
     # via drf
+prometheus-client==0.27.0
+    # via
+    #   django-prometheus
+    #   drf
 prompt-toolkit==3.0.53
     # via click-repl
 psycopg==3.3.10

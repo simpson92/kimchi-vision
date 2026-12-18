@@ -29,7 +29,8 @@ SECRET_KEY = 'django-insecure-=-!0&c7t(b)-#97%_4mc5-h^m_-htv7)c%)n&sp)1s4ccbfi46
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+# 비어 있으면 DEBUG 에서 localhost · 127.0.0.1 만 허용 → Prometheus 가 컨테이너 이름(django)으로 오면 400
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', 'django']
 
 
 # Application definition
@@ -46,6 +47,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
+    'django_prometheus',   # /metrics : HTTP 요청 수 · 응답시간 · CPU · 메모리 (12회차 모니터링)
 
     # 앱
     'accounts',      # 회원가입 / 로그인
@@ -55,6 +57,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',   # 맨 앞 : 요청 시작 시각
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -62,6 +65,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django_prometheus.middleware.PrometheusAfterMiddleware',    # 맨 뒤 : 응답 시간 · 상태 코드
 ]
 
 ROOT_URLCONF = 'config.urls'
