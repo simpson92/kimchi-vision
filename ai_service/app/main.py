@@ -43,7 +43,7 @@ def metrics_api():
     """
     [모니터링]
     GET /metrics
-    - Prometheus 가 5초마다 가져가는 숫자 (지금은 CPU · 메모리 기본 지표)
+    - Prometheus 가 5초마다 가져가는 숫자 (CPU · 메모리 기본 지표 + P6 추론 · lock 대기 · 줄 선 요청 수)
     """
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
