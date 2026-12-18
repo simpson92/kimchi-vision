@@ -245,3 +245,6 @@ LOGGING = {
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0")
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_IGNORE_RESULT = True
+# Worker 가 Redis 에서 작업을 미리 쥐어 두지 않게 (실행 중인 것 말고는 Redis 에 남음)
+# → kimchi_queue_length 가 실제 대기 수와 맞음 (모니터링 리뷰)
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1

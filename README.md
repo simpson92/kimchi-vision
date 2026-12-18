@@ -208,7 +208,8 @@ docker compose up -d
 - **`docker compose down -v` 는 쓰지 마세요** — DB 볼륨까지 지워집니다 (공통개발규약 DK-09).
 - PC 에 여는 포트: 8000(Django) · 8001(FastAPI) · 5434(DBeaver 로 컨테이너 DB 보기, PC 원래 DB 5432 와 구분) · 9090(Prometheus) · 3000(Grafana). 다른 프로그램이 8000 · 8001 을 쓰고 있으면 먼저 끕니다.
 - 검사 사진은 PC 의 `backend/media/`, 모델은 PC 의 `AI/detection-model/models/bundle/` 를 컨테이너가 그대로 씁니다 (이미지에 안 들어감).
-- 모니터링 (12회차): `compose.override.yaml` 이 자동으로 합쳐져 Prometheus(http://127.0.0.1:9090) · Grafana(http://127.0.0.1:3000, `admin` / `.env` 의 `GRAFANA_ADMIN_PASSWORD`, 없으면 `admin`)도 같이 켜집니다. 수집 대상은 `monitoring/prometheus.yml`.
+- 모니터링 (12회차): `compose.override.yaml` 이 자동으로 합쳐져 Prometheus(http://127.0.0.1:9090) · Grafana(http://127.0.0.1:3000, `admin` / `.env` 의 `GRAFANA_ADMIN_PASSWORD`, 없으면 `admin`)도 같이 켜집니다. 수집 대상은 `monitoring/prometheus.yml`. 이 파일을 고친 뒤에는 `docker compose up -d --force-recreate prometheus`.
+- 모니터링 실험 S1 (레포 밖 사진 폴더, 아이디 · 비밀번호는 실행 중에 입력): `python3 scripts/s1_1_load.py --images ~/사진폴더` (S1-1 Worker 늘리기 · `.env` 의 `WORKER_CONCURRENCY=8` 후 `docker compose up -d worker`) · `scripts/s1_2_ai_stop.py` (AI 서버 30초 멈춤) · `scripts/s1_3_camera_burst.py` (30초 끊긴 뒤 몰림)
 - 검증 결과: [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md)
 
 아래부터는 **B. PC 에서 직접 실행** 방법입니다.
