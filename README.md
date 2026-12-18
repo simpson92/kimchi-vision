@@ -201,7 +201,7 @@ docker compose up -d
 | --- | --- |
 | 상태 보기 (7개 Up, 3개 healthy) | `docker compose ps` |
 | 로그 보기 | `docker compose logs -f django worker fastapi` |
-| 테스트 (114개) | `docker compose run --rm django python manage.py test` |
+| 테스트 (117개) | `docker compose run --rm django python manage.py test` |
 | 끄기 (데이터 유지) | `docker compose down` |
 | 코드 고친 뒤 다시 | `docker compose up -d --build` |
 
@@ -227,7 +227,8 @@ AI/detection-model/models/final/final_best.pt
 | 모델 | 교과 8 Final Model = exp001 (YOLO11, imgsz 1280 · conf 0.25) |
 | 받는 곳 | 팀원에게 직접 받기 (교과 8 `models/final/final_best.pt`, 약 5.3MB) |
 | 맞는 파일인지 확인 | `sha256sum final_best.pt` → `029c0e92e59467fb…` 로 시작 |
-| 다른 위치에 둘 때 | 환경변수 `MODEL_PATH` 로 경로 지정 |
+| 다른 위치에 둘 때 | 환경변수 `AI_MODEL_PATH` 로 경로 지정 (옛 이름 `MODEL_PATH` 도 읽음) |
+| 모델 없이 테스트할 때 | `backend/.env` 에 `AI_USE_MOCK=true` → AI 서버 없이 가짜 결과(insect 1개)로 검사 흐름 확인. 테스트 · CI 전용, 실제 운영에서는 `false` |
 | AI 서버 환경 | Python 3.12 · ultralytics 8.4.225 · torch 2.15.0 (CPU) · fastapi 0.165.0 (`ai_service/uv.lock` 고정) |
 
 ### DB 준비 (PostgreSQL, 처음 한 번)
