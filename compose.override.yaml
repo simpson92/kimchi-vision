@@ -2,6 +2,13 @@
 # - Prometheus : 각 서비스의 /metrics 를 5초마다 가져와 저장 → http://127.0.0.1:9090
 # - Grafana    : Prometheus 숫자를 대시보드로 보기          → http://127.0.0.1:3000 (admin / .env 의 GRAFANA_ADMIN_PASSWORD, 없으면 admin)
 services:
+  worker:
+    environment:
+      # 자식 프로세스들의 지표를 모으는 폴더 (config/celery.py 가 :9101 에서 합쳐 보여 줌)
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+    tmpfs:
+      - /tmp/prometheus   # 컨테이너가 켜질 때마다 빈 폴더 → 지난 실행 숫자가 남지 않음
+
   prometheus:
     image: prom/prometheus:v3.13.5
     ports:
@@ -11,6 +18,7 @@ services:
       - prometheus_data:/prometheus     # 실험(S1) 결과를 down 뒤에도 다시 보기
     depends_on:
       - django
+      - worker
       - fastapi
 
   grafana:

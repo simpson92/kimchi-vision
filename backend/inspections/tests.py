@@ -18,6 +18,7 @@ from django.db.models import ProtectedError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from PIL import Image
+from prometheus_client import REGISTRY
 from rest_framework.test import APITestCase
 
 from ai_gateway.services import AIResponseError, AIServerError
@@ -342,6 +343,54 @@ class InspectionRunApiTests(APITestCase):
 
         self.assertEqual(res.status_code, 400)
         self.assertEqual(InspectionJob.objects.count(), 0)
+
+    # ── 모니터링 지표 (12-4 기획서 v3 · P2 · P4) ──
+
+    @patch("inspections.services.ai_server_predict", return_value=DEFECT_RESULT)
+    def test_성공하면_접수_완료_대기_전체시간이_1씩_늘어남(self, mock_ai):
+        before = metrics_snapshot("success")
+        self.post_image()
+        after = metrics_snapshot("success")
+
+        self.assertEqual([a - b for a, b in zip(after, before)], [1, 1, 1, 1])
+
+    @patch("inspections.services.ai_server_predict", side_effect=AIServerError("connection refused"))
+    def test_AI_실패해도_failed_로_완료_기록(self, mock_ai):
+        before = metrics_snapshot("failed")
+        self.post_image()
+        after = metrics_snapshot("failed")
+
+        self.assertEqual([a - b for a, b in zip(after, before)], [1, 1, 1, 1])
+
+
+def metrics_snapshot(outcome):
+    """[모니터링] (접수 수, 완료 수, 대기시간 기록 수, 전체시간 기록 수) — 테스트끼리 숫자가 이어지므로 전후 차이로 확인"""
+    names = [
+        ("kimchi_jobs_created_total", {"device": "web-upload"}),
+        ("kimchi_jobs_finished_total", {"outcome": outcome}),
+        ("kimchi_job_queue_wait_seconds_count", {}),
+        ("kimchi_job_total_seconds_count", {}),
+    ]
+    return [REGISTRY.get_sample_value(name, labels) or 0 for name, labels in names]
+
+
+class PipelineMetricsTests(TestCase):
+    """[모니터링 P3] GET /pipeline-metrics : 로그인 없이 Redis 큐 길이 · DB 상태별 작업 수"""
+
+    @patch("inspections.pipeline_metrics.redis.Redis.from_url")
+    def test_큐_길이와_상태별_작업_수(self, mock_redis):
+        mock_redis.return_value.llen.return_value = 3
+        InspectionJob.objects.create(img_path="uploads/a.jpg")
+        InspectionJob.objects.create(img_path="uploads/b.jpg", status=InspectionJob.Status.FAILED)
+
+        response = self.client.get("/pipeline-metrics")
+
+        body = response.content.decode()
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("kimchi_queue_length 3.0", body)
+        self.assertIn('kimchi_db_jobs{status="PENDING"} 1.0', body)
+        self.assertIn('kimchi_db_jobs{status="FAILED"} 1.0', body)
+        self.assertIn('kimchi_db_jobs{status="SUCCESS"} 0.0', body)
 
 
 class JobListApiTests(APITestCase):

@@ -12,6 +12,7 @@ from django.utils import timezone
 from ai_gateway.services import AIResponseError, AIServerError, ai_server_predict
 from dashboard.services import mart_build_for, lakehouse_raw_create
 
+from .metrics import JOB_QUEUE_WAIT, JOB_TOTAL, JOBS_CREATED, JOBS_FINISHED
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
 
 logger = logging.getLogger(__name__)
@@ -302,6 +303,7 @@ def inspection_queue(user, image_file):
 
     img_path, _ = upload_create(image_file)
     job = InspectionJob.objects.create(user=user, img_path=img_path)
+    JOBS_CREATED.labels(device=WEB_UPLOAD_DEVICE_NAME).inc()   # P2 : 지금은 웹 업로드 1대 (카메라는 라즈베리파이 수업 뒤)
     logger.info("event=job_created job_id=%s img_path=%s", job.pk, img_path)
 
     try:
@@ -339,6 +341,7 @@ def inspection_run_queued(job_id, file_name):
 
     job = InspectionJob.objects.get(pk=job_id)
     queue_wait_ms = int((job.started_at - job.requested_at).total_seconds() * 1000)
+    JOB_QUEUE_WAIT.observe(queue_wait_ms / 1000)   # P4
     logger.info("event=task_started job_id=%s queue_wait_ms=%s", job.pk, queue_wait_ms)
 
     # 2️⃣ ~ 3️⃣ 저장된 이미지로 AI 처리
@@ -352,3 +355,7 @@ def inspection_run_queued(job_id, file_name):
         # 파일이 없어졌거나 예상 못 한 오류 → RUNNING 에 멈춰 있지 않게 FAILED 로
         logger.exception("event=task_failed job_id=%s", job.pk)
         job_mark_failed(job, f"작업 실행 오류: {error}", start)
+    finally:
+        # P4 : 성공 · 실패 모두 기록 (job.status 는 위에서 SUCCESS 또는 FAILED 로 바뀌어 있음)
+        JOBS_FINISHED.labels(outcome=job.status.lower()).inc()
+        JOB_TOTAL.observe((timezone.now() - job.requested_at).total_seconds())
