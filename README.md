@@ -202,7 +202,7 @@ docker compose up -d
 | --- | --- |
 | 상태 보기 (7개 Up, 3개 healthy) | `docker compose ps` |
 | 로그 보기 | `docker compose logs -f django worker fastapi` |
-| 테스트 (134개) | `docker compose run --rm django python manage.py test` |
+| 테스트 (135개) | `docker compose run --rm django python manage.py test` |
 | 끄기 (데이터 유지) | `docker compose down` |
 | 코드 고친 뒤 다시 | `docker compose up -d --build` |
 

@@ -20,3 +20,7 @@ JOB_TOTAL = Histogram(
     "kimchi_job_total_seconds", "접수부터 끝날 때까지 전체 시간", buckets=SECONDS_BUCKETS,
 )
 JOBS_FINISHED = Counter("kimchi_jobs_finished_total", "Worker 가 끝낸 작업 수", ["outcome"])
+
+# 처음부터 0 으로 만들어 둠 → 실패가 한 번도 없어도 실패율이 No data 가 아니라 0% 로 보임
+for outcome in ("success", "failed"):
+    JOBS_FINISHED.labels(outcome=outcome)
