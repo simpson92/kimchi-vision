@@ -85,7 +85,7 @@ def job_create(request):
             {"detail": "라인이 정지되어 검사를 접수하지 않습니다. 관리자 재가동 후 다시 시도하세요."},
             status=status.HTTP_409_CONFLICT,
         )
-    
+
     # 1️⃣ 요청 검사 (이미지가 아니거나 10MB 초과면 여기서 400, DB 에는 아무것도 안 남음)
     serializer = InspectionRunInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
