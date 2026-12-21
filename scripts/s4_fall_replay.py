@@ -13,7 +13,7 @@ import json
 import time
 from pathlib import Path
 
-from s1_1_load import api_request, kimchi_login
+from s1_load import api_request, kimchi_login
 
 
 def main():

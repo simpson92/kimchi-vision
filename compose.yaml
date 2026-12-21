@@ -33,7 +33,7 @@ services:
   worker:
     image: kimchi-backend:1.0
     # 동시에 2개까지 : AI 추론은 predict_lock 으로 1건씩이라 더 늘려도 빨라지지 않음 (나머지는 Redis 에서 대기)
-    # S1-1 실험 때만 .env 의 WORKER_CONCURRENCY 로 바꿈 (2 → 8)
+    # S1 실험 때만 .env 의 WORKER_CONCURRENCY 로 바꿈 (2 → 8)
     command: celery -A config worker -l info --concurrency ${WORKER_CONCURRENCY:-2}
     environment:
       DB_HOST: ${DB_HOST}

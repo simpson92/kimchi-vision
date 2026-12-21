@@ -1,13 +1,13 @@
 """
-[S1-1 실험] Worker 를 늘리면 빨라질까 (12-4 모니터링 시나리오 기획서 v3)
+[S1 실험] Worker 를 늘리면 빨라질까 (12-4 모니터링 시나리오 기획서 v3)
 - 김치 사진 30장을 1초에 1장씩 검사 접수 (라인 속도 재현) → 모두 끝날 때까지 기다린 뒤 요약 출력
 - Worker 수는 스크립트가 아니라 .env 의 WORKER_CONCURRENCY 로 바꿈 (2 → 8)
 - 사진은 NDA → 레포 밖 폴더만 받음
 - 표준 라이브러리만 사용 → pip 설치 없이 python3 로 실행
-- s1_2 · s1_3 도 이 파일의 함수를 그대로 씀
+- s2_ai_stop · s3_camera_burst · s4_fall_replay 도 이 파일의 함수를 그대로 씀
 
 실행 (레포 루트에서) :
-  python3 scripts/s1_1_load.py --images ~/kimchi_photos
+  python3 scripts/s1_load.py --images ~/kimchi_photos
 """
 import argparse
 import getpass
@@ -123,14 +123,14 @@ def run(name, token, schedule):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="S1-1 : 사진을 1초에 1장씩 검사 접수")
+    parser = argparse.ArgumentParser(description="S1 : 사진을 1초에 1장씩 검사 접수")
     parser.add_argument("--images", required=True, help="레포 밖 김치 사진 폴더")
     parser.add_argument("--count", type=int, default=30, help="보낼 장수 (기본 30)")
     args = parser.parse_args()
 
     images = images_load(args.images, args.count)
     token = kimchi_login()
-    run("S1-1", token, [(i, image) for i, image in enumerate(images)])
+    run("S1", token, [(i, image) for i, image in enumerate(images)])
 
 
 if __name__ == "__main__":
