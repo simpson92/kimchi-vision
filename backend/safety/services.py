@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from inspections.models import Device
+from .alerts import alert_later
 from .fall_rules import FallJudge
 from .metrics import FALL_EVENTS, FALL_STOP, JOBS_REJECTED, LINE_DOWNTIME, POSE_FRAMES
 from .models import FallEvent, LineState
@@ -97,6 +98,12 @@ def line_stop(device_name, result, frame_no):
         event.pk, device_name, result["score"], frame_no,
     )
     logger.warning("event=line_stopped line=%s fall_id=%s stop_ms=%s", LINE_NAME, event.pk, stop_ms)
+    message = (
+        f"🚨 **작업자 쓰러짐 감지 → {LINE_NAME} 정지**\n"
+        f"시각 {timezone.localtime(fallen_at):%H:%M:%S} · 카메라 {device_name} · 점수 {result['score']:.2f} · 기록 #{event.pk}\n"
+        f"정지까지 {stop_ms / 1000:.1f}초 · 현장 확인 후 관리자가 재가동하세요."
+    )
+    transaction.on_commit(lambda: alert_later("fall", message))   # DB 저장이 확정된 뒤에만 보냄
     return event
 
 
@@ -132,4 +139,7 @@ def line_resume(user):
         "event=line_resumed line=%s fall_id=%s downtime_ms=%s user_id=%s",
         LINE_NAME, event.pk if event else None, downtime_ms, user.pk,
     )
+    minutes, seconds = divmod(downtime_ms // 1000, 60)
+    message = f"✅ **{LINE_NAME} 재가동** · 멈춰 있던 시간 {minutes}분 {seconds}초 · 관리자 {user.get_username()}"
+    transaction.on_commit(lambda: alert_later("resume", message))
     return downtime_ms

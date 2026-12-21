@@ -250,3 +250,7 @@ CELERY_TASK_IGNORE_RESULT = True
 # Worker 가 Redis 에서 작업을 미리 쥐어 두지 않게 (실행 중인 것 말고는 Redis 에 남음)
 # → kimchi_queue_length 가 실제 대기 수와 맞음 (모니터링 리뷰)
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+
+
+# S4 쓰러짐 알림 (12-6) : Discord 웹훅 주소 · 비어 있으면 알림을 보내지 않음
+DISCORD_WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL", "")
