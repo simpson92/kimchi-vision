@@ -126,6 +126,7 @@ kimchi-vision/
 | 웹 · API 검증 | 자동 테스트 84개 통과 (AI 서버 · Redis 없이, PostgreSQL, 2026-12-15) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
 | AI 서빙 | 실제 모델(exp001) 추론 연결, AI 서버 장애 시 503 안내 + 검사 실패(`FAILED`) 기록 | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
 | Docker 실행 | 코드 한 줄(`AI_SERVER_URL`)만 고치고 5개 컨테이너로 실행, 기존 DB 복원(24 = 24건) · 실제 검사 · 자동 테스트 84개 · 컨테이너 다시 만들어도 데이터 유지 (V-DOCKER-01 ~ 12) | [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md) |
+| 작업자 쓰러짐 (S4) | 관절 좌표만 받아 규칙으로 쓰러짐 판정 → 약 0.8초 안에 라인 정지 · 검사 접수 409 · Discord 알림, 관리자 재가동까지 멈춘 시간 지표 (V-SAFETY-01 ~ 12) | [05 실행검증및연결도 5장](docs/05_실행검증및연결도/05_S4작업자쓰러짐검증.md) |
 | 비동기 처리 | 버튼 → 첫 응답 **2166 ms → 28 ms** (접수만 하고 응답). 전체 완료 시간은 약 2.1초로 같음 (AI 추론 시간은 그대로). Worker · Redis · FastAPI 가 멈춰도 실패 기록 · 안내 (V-ASYNC-01 ~ 08) | [05 실행검증및연결도 3장](docs/05_실행검증및연결도/03_Redis_Celery비동기검증.md) |
 | AI 모델 성능 | 작성 예정 (Precision · Recall · mAP · 미탐률 · 추론 시간) | [07 AI실험및성능개선보고서](docs/07_AI실험및성능개선보고서.md) |
 | 시스템 최적화 | 작성 예정 (응답시간 · 처리량 · 오류율 전후 비교) | [08 시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) |
@@ -201,7 +202,7 @@ docker compose up -d
 | --- | --- |
 | 상태 보기 (7개 Up, 3개 healthy) | `docker compose ps` |
 | 로그 보기 | `docker compose logs -f django worker fastapi` |
-| 테스트 (121개) | `docker compose run --rm django python manage.py test` |
+| 테스트 (134개) | `docker compose run --rm django python manage.py test` |
 | 끄기 (데이터 유지) | `docker compose down` |
 | 코드 고친 뒤 다시 | `docker compose up -d --build` |
 
@@ -211,7 +212,8 @@ docker compose up -d
 - 모니터링 (12회차): `compose.override.yaml` 이 자동으로 합쳐져 Prometheus(http://127.0.0.1:9090) · Grafana(http://127.0.0.1:3000, `admin` / `.env` 의 `GRAFANA_ADMIN_PASSWORD`, 없으면 `admin`)도 같이 켜집니다. 수집 대상은 `monitoring/prometheus.yml`. 이 파일을 고친 뒤에는 `docker compose up -d --force-recreate prometheus`.
 - 대시보드: Grafana → Dashboards → New → **Import** → `monitoring/grafana/kimchi-pipeline.json` 올리기 → 데이터 소스 `prometheus` 선택 (규칙은 [공통개발규약 14장](docs/reference/공통개발규약.md))
 - 모니터링 실험 S1 (레포 밖 사진 폴더, 아이디 · 비밀번호는 실행 중에 입력): `python3 scripts/s1_1_load.py --images ~/사진폴더` (S1-1 Worker 늘리기 · `.env` 의 `WORKER_CONCURRENCY=8` 후 `docker compose up -d worker`) · `scripts/s1_2_ai_stop.py` (AI 서버 30초 멈춤) · `scripts/s1_3_camera_burst.py` (30초 끊긴 뒤 몰림)
-- 검증 결과: [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md)
+- 모니터링 실험 S4 작업자 쓰러짐 (영상 · 관절 JSON 은 레포 밖): ① 공개 데이터셋 UR Fall Detection 의 cam0 **RGB** zip 을 `~/ai_vision/fall_videos/` 에 풀기 ② 영상 폴더에서 `uv run --project ai_service python scripts/fall_extract.py --src . --out ../fall_skeletons` (경로는 스크립트 맨 위 설명) ③ 서버 없이 규칙 확인 `python3 scripts/s4_rules_check.py ~/ai_vision/fall_skeletons` ④ 카메라 흉내 `python3 scripts/s4_fall_replay.py --json ~/ai_vision/fall_skeletons/fall-01-cam0-rgb.json` → 라인 정지 ⑤ 관리자로 `POST /safety/api/line/resume/` 재가동. 대시보드는 `monitoring/grafana/kimchi-safety.json` Import. Discord 알림은 `.env` 의 `DISCORD_WEBHOOK_URL` (비우면 알림만 건너뜀, 주소는 깃에 올리지 않음)
+- 검증 결과: [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md) · S4 는 [5장](docs/05_실행검증및연결도/05_S4작업자쓰러짐검증.md)
 
 아래부터는 **B. PC 에서 직접 실행** 방법입니다.
 
