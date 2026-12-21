@@ -6,6 +6,8 @@ from prometheus_client import Counter
 # [모니터링 P5] AI 서버 호출 실패를 원인별로 셈 (timeout · connection · http)
 # - AI 서버가 꺼지면 FastAPI 는 아무것도 못 남기므로 부르는 쪽(Worker)에서 셈
 AI_CALL_ERRORS = Counter("kimchi_ai_call_errors_total", "AI 서버 호출 실패 (원인별)", ["reason"])
+for reason in ("timeout", "connection", "http"):   # 처음부터 0 (실패가 없어도 No data 가 아님)
+    AI_CALL_ERRORS.labels(reason=reason)
 
 
 class AIServerError(Exception):

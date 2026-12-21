@@ -374,6 +374,22 @@ def metrics_snapshot(outcome):
     return [REGISTRY.get_sample_value(name, labels) or 0 for name, labels in names]
 
 
+class ZeroMetricsTests(TestCase):
+    """[모니터링] 실패가 한 번도 없어도 실패 지표가 0 으로 있어야 실패율이 No data 가 아니라 0% 로 보임"""
+
+    def test_실패_지표가_처음부터_있음(self):
+        import ai_gateway.services  # noqa: F401  AI 호출 실패 지표 정의 불러오기
+
+        for name, labels in [
+            ("kimchi_jobs_finished_total", {"outcome": "success"}),
+            ("kimchi_jobs_finished_total", {"outcome": "failed"}),
+            ("kimchi_ai_call_errors_total", {"reason": "timeout"}),
+            ("kimchi_ai_call_errors_total", {"reason": "connection"}),
+            ("kimchi_ai_call_errors_total", {"reason": "http"}),
+        ]:
+            self.assertIsNotNone(REGISTRY.get_sample_value(name, labels), (name, labels))
+
+
 class PipelineMetricsTests(TestCase):
     """[모니터링 P3] GET /pipeline-metrics : 로그인 없이 Redis 큐 길이 · DB 상태별 작업 수"""
 

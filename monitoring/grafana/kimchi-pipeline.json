@@ -320,8 +320,8 @@
     {
       "id": 5,
       "type": "timeseries",
-      "title": "⑤ 실패 · 원인별 (1분 동안 건수)",
-      "description": "P4 · P5 : Worker 가 FAILED 로 끝낸 작업과, 그중 AI 서버 호출 실패 원인(timeout 15초 · connection · http)",
+      "title": "⑤ 작업 실패율 · 원인별",
+      "description": "P4 · P5 (M02) : 실패율(%) = 1분 동안 FAILED ÷ 끝난 작업 전체 (오른쪽 축). 막대는 FAILED 작업 수와 AI 서버 호출 실패 원인(timeout 15초 · connection · http). 끝난 작업이 없는 구간은 비어 보임",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -350,6 +350,15 @@
           "expr": "sum by (reason) (increase(kimchi_ai_call_errors_total{job=\"worker\"}[1m]))",
           "legendFormat": "AI 호출 {{reason}}",
           "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "refId": "C",
+          "legendFormat": "실패율",
+          "expr": "100 * sum(increase(kimchi_jobs_finished_total{job=\"worker\", outcome=\"failed\"}[1m])) / sum(increase(kimchi_jobs_finished_total{job=\"worker\"}[1m]))"
         }
       ],
       "fieldConfig": {
@@ -363,7 +372,47 @@
             "spanNulls": false
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "실패율"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
