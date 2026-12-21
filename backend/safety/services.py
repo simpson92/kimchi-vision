@@ -27,6 +27,18 @@ def line_get():
     return line
 
 
+def line_intake_blocked(user):
+    """
+    [S4] 검사 접수(I1) 앞에서 확인 → 라인이 정지면 True (접수 안 받음)
+    - 쓰러짐 감지 후 관리자가 재가동하기 전까지 새 검사를 막음
+    """
+    line = line_get()
+    if line.status != LineState.Status.STOPPED:
+        return False
+    logger.warning("event=intake_rejected line=%s reason=line_stopped user_id=%s", line.name, user.pk)
+    return True
+
+
 def pose_frame_handle(device_name, frame):
     """
     프레임 1장 처리 → {"score", "fall", "fall_event_id"}
@@ -81,3 +93,37 @@ def line_stop(device_name, result, frame_no):
     )
     logger.warning("event=line_stopped line=%s fall_id=%s stop_ms=%s", LINE_NAME, event.pk, stop_ms)
     return event
+
+
+@transaction.atomic
+def line_resume(user):
+    """
+    [S4] 관리자 재가동 → 라인 RUNNING + 아직 안 끝난 쓰러짐 기록에 재가동 시각 · 관리자
+    - 이미 가동 중이면 None, 아니면 멈춰 있던 시간(ms)
+    """
+    line_get()
+    line = LineState.objects.select_for_update().get(name=LINE_NAME)
+    if line.status == LineState.Status.RUNNING:
+        return None
+
+    now = timezone.now()
+    downtime_ms = int((now - line.stopped_at).total_seconds() * 1000) if line.stopped_at else 0
+    line.status = LineState.Status.RUNNING
+    line.stopped_at = None
+    line.stop_reason = ""
+    line.save(update_fields=["status", "stopped_at", "stop_reason", "updated_at"])
+
+    event = line.fall_events.filter(resumed_at__isnull=True).order_by("-fallen_at").first()
+    if event:
+        event.resumed_at = now
+        event.resumed_by = user
+        event.save(update_fields=["resumed_at", "resumed_by"])
+
+    with _judges_lock:
+        _judges.clear()               # 멈춰 있던 동안의 프레임은 버리고 새로 봄
+
+    logger.info(
+        "event=line_resumed line=%s fall_id=%s downtime_ms=%s user_id=%s",
+        LINE_NAME, event.pk if event else None, downtime_ms, user.pk,
+    )
+    return downtime_ms

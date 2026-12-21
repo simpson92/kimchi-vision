@@ -25,6 +25,7 @@ from .services import (
     ModelCompatibilityError,
     inspection_queue,
 )
+from safety.services import line_intake_blocked
 
 
 @ensure_csrf_cookie
@@ -78,6 +79,13 @@ def job_create(request):
     - 실제 검사(AI 호출 + 저장)는 Celery Worker 가 실행 (inspections/tasks.py → services.inspection_run_queued)
     - 결과는 I3(GET /inspections/api/jobs/{job_id}/)로 확인 → 화면(main.js)이 1초마다 확인(polling)
     """
+    # 0️⃣ S4 라인 정지 중이면 접수 안 받음 (쓰러짐 감지 → 관리자 재가동 전까지) · 409
+    if line_intake_blocked(request.user):
+        return Response(
+            {"detail": "라인이 정지되어 검사를 접수하지 않습니다. 관리자 재가동 후 다시 시도하세요."},
+            status=status.HTTP_409_CONFLICT,
+        )
+    
     # 1️⃣ 요청 검사 (이미지가 아니거나 10MB 초과면 여기서 400, DB 에는 아무것도 안 남음)
     serializer = InspectionRunInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
