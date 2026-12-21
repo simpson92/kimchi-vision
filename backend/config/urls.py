@@ -11,6 +11,7 @@ urlpatterns = [
     path('accounts/', include('accounts.urls')),               # 회원가입 / 로그인
     path('inspections/', include('inspections.urls')),         # 검사 API
     path('dashboard/', include('dashboard.urls')),
+    path('safety/', include('safety.urls')),                   # S4 쓰러짐 감지 · 라인 상태
     path('', include('django_prometheus.urls')),               # /metrics (Prometheus 가 5초마다 가져감)
     path('pipeline-metrics', pipeline_metrics_view),           # P3 Redis 큐 길이 · DB 상태별 작업 수
 ]

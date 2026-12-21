@@ -238,6 +238,7 @@ LOGGING = {
     "loggers": {
         "inspections": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "ai_gateway": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "safety": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 
