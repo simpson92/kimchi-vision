@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker
+  namespace: kimchi
+spec:
+  clusterIP: None
+  selector:
+    app: worker
+  ports:
+  - name: metrics
+    port: 9101
+    targetPort: 9101
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: kimchi
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      containers:
+      - name: worker
+        image: kimchi-backend:1.0
+        imagePullPolicy: Never
+        command:
+        - celery
+        - -A
+        - config
+        - worker
+        - -l
+        - info
+        - --concurrency
+        - $(WORKER_CONCURRENCY)
+        - --hostname
+        - worker@$(POD_NAME)
+        envFrom:
+        - configMapRef:
+            name: kimchi-config
+        - secretRef:
+            name: kimchi-secret
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: PROMETHEUS_MULTIPROC_DIR
+          value: /tmp/prometheus
+        ports:
+        - name: metrics
+          containerPort: 9101
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        startupProbe:
+          tcpSocket:
+            port: 9101
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 9101
+          periodSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: media
+          mountPath: /app/media
+        - name: worker-metrics
+          mountPath: /tmp/prometheus
+      terminationGracePeriodSeconds: 45
+      volumes:
+      - name: media
+        persistentVolumeClaim:
+          claimName: media-data
+      - name: worker-metrics
+        emptyDir: {}

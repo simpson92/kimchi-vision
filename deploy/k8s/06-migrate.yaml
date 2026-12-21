@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: kimchi
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: migrate
+        image: kimchi-backend:1.0
+        imagePullPolicy: Never
+        envFrom:
+        - configMapRef:
+            name: kimchi-config
+        - secretRef:
+            name: kimchi-secret
+        command:
+        - python
+        - manage.py
+        - migrate
+        - --noinput
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
