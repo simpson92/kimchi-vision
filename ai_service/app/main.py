@@ -63,7 +63,6 @@ def predict_api(image: UploadFile = File(...), x_job_id: str | None = Header(def
     """
 
     start = time.perf_counter()
-    logger.info("event=predict_received job_id=%s", x_job_id)
 
     # 1️⃣ 용량 검사 (10MB + 1바이트까지만 읽어서 초과 여부 판단)
     data = image.file.read(MAX_UPLOAD_BYTES + 1)
@@ -79,10 +78,11 @@ def predict_api(image: UploadFile = File(...), x_job_id: str | None = Header(def
 
     # 3️⃣ 추론
     result = ai_model_predict(pil_image)
+    lock_wait_ms = result.pop("lock_wait_ms")   # 로그에만 남김 (Django 로 보내는 응답 모양은 그대로)
 
     logger.info(
-        "event=predict_done job_id=%s duration_ms=%s inference_ms=%s detections=%s",
-        x_job_id, int((time.perf_counter() - start) * 1000), result["inference_ms"], len(result["detections"]),
+        "event=predict_done job_id=%s duration_ms=%s lock_wait_ms=%s inference_ms=%s detections=%s",
+        x_job_id, int((time.perf_counter() - start) * 1000), lock_wait_ms, result["inference_ms"], len(result["detections"]),
     )
 
     # 4️⃣ 결과 반환

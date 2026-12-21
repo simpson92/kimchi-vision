@@ -12,7 +12,12 @@ class AIServerError(Exception):
     """
     AI 서버(FastAPI) 호출 실패
     - 서버가 꺼져 있음, 시간 초과, 서버 내부 에러 등
+    - reason : timeout · connection · http (로그 · 지표에 같은 값으로 남김)
     """
+
+    def __init__(self, message, reason="unknown"):
+        super().__init__(message)
+        self.reason = reason
 
 
 class AIResponseError(AIServerError):
@@ -191,7 +196,7 @@ def ai_server_predict(image_file, job_id=None):
             else:
                 reason = "http"   # 4xx · 5xx 응답
             AI_CALL_ERRORS.labels(reason=reason).inc()
-            raise AIServerError(str(error)) from error
+            raise AIServerError(str(error), reason) from error
 
         try:
             data = response.json()

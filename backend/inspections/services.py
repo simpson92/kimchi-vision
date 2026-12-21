@@ -189,7 +189,6 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
     """
     # 2️⃣ AI 서버 호출 (DB 트랜잭션 밖에서! 오래 걸리는 외부 호출 동안 DB 를 잡고 있지 않기 위해)
     ai_start = time.perf_counter()
-    logger.info("event=ai_request_start job_id=%s", job.pk)
     try:
         result = ai_server_predict(image_file, job_id=job.pk)
     except AIResponseError as error:
@@ -201,8 +200,8 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
         raise InspectionError(job, "AI 서버 응답이 올바르지 않습니다. 관리자에게 문의해주세요.", 502) from error
     except AIServerError as error:
         logger.error(
-            "event=ai_request_failed job_id=%s duration_ms=%s error=%s",
-            job.pk, to_elapsed_ms(ai_start), error,
+            "event=ai_request_failed job_id=%s reason=%s duration_ms=%s error=%s",
+            job.pk, error.reason, to_elapsed_ms(ai_start), error,
         )
         job_mark_failed(job, f"AI 서버 오류: {error}", start)
         raise InspectionError(job, "AI 서버에 연결할 수 없습니다. 잠시 후 다시 시도해주세요.", 503) from error
@@ -213,7 +212,6 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
     )
 
     # 3️⃣ 결과 저장 : 하나라도 실패하면 전부 취소(rollback) → 반쪽짜리 기록이 남지 않음
-    db_start = time.perf_counter()
     try:
         with transaction.atomic():
             ai_model = ai_model_get_or_create(result["model"])
@@ -263,11 +261,6 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
         job_mark_failed(job, f"결과 저장 오류: {error}", start)
         raise InspectionError(job, "검사 결과를 저장하지 못했습니다.", 500) from error
 
-    logger.info(
-        "event=db_saved job_id=%s duration_ms=%s event_id=%s detections=%s",
-        job.pk, to_elapsed_ms(db_start), event.event_id, len(detections),
-    )
-
     # 4️⃣ 오늘 마트 갱신 (실패해도 검사 자체는 성공이므로 로그만 남김)
     try:
         mart_build_for(event.recorded_at)
@@ -275,8 +268,8 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
         logger.exception("마트 갱신 실패 (event=%s)", event.event_id)
 
     logger.info(
-        "event=job_done job_id=%s status=%s duration_ms=%s",
-        job.pk, job.status, to_elapsed_ms(start),
+        "event=job_done job_id=%s status=%s duration_ms=%s event_id=%s",
+        job.pk, job.status, to_elapsed_ms(start), event.event_id,
     )
     return event, result
 
