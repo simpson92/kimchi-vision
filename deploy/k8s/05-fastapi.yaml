@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: fastapi
+  namespace: kimchi
+spec:
+  type: ClusterIP
+  selector:
+    app: fastapi
+  ports:
+  - port: 8001
+    targetPort: 8001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fastapi
+  namespace: kimchi
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: fastapi
+  template:
+    metadata:
+      labels:
+        app: fastapi
+    spec:
+      containers:
+      - name: fastapi
+        image: kimchi-ai:k8s
+        imagePullPolicy: Never
+        command:
+        - uvicorn
+        - app.main:app
+        - --host
+        - 0.0.0.0
+        - --port
+        - '8001'
+        envFrom:
+        - configMapRef:
+            name: kimchi-config
+        ports:
+        - containerPort: 8001
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: '2'
+            memory: 3Gi
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 8001
+          periodSeconds: 10
+          failureThreshold: 6
+        volumeMounts:
+        - name: models
+          mountPath: /models
+          readOnly: true
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - name: models
+        hostPath:
+          path: /data/kimchi-models
+          type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fastapi-metrics
+  namespace: kimchi
+spec:
+  clusterIP: None
+  selector:
+    app: fastapi
+  ports:
+  - name: http
+    port: 8001
+    targetPort: 8001

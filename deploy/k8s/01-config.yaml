@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kimchi-config
+  namespace: kimchi
+data:
+  DB_NAME: kimchi_vision
+  DB_HOST: postgres
+  DB_PORT: '5432'
+  CELERY_BROKER_URL: redis://redis:6379/0
+  AI_SERVER_URL: http://fastapi:8001
+  AI_MODEL_PATH: /models/bundle02_B_best.pt
+  AI_MODEL_KEY: kimchi-yolo11-bundle02_B
+  AI_MODEL_IMGSZ: '1280'
+  AI_MODEL_CONF: '0.25'
+  WORKER_CONCURRENCY: '2'
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kimchi-secret
+  namespace: kimchi
+type: Opaque
+stringData:
+  DB_USER: kimchi_app
+  DB_PASSWORD: local-k8s-only
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-secret
+  namespace: kimchi
+type: Opaque
+stringData:
+  GRAFANA_ADMIN_PASSWORD: local-k8s-only
