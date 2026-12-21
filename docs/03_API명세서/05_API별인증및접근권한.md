@@ -18,6 +18,9 @@ JWT 는 **인증(누구인지)** 만 바꿉니다. **권한(무엇을 해도 되
 | I4 | 검사 이미지 | IsAuthenticated | I3 과 같음 | `inspections/views.py` |
 | I5 | 검사 기록 숨김 | IsAuthenticated | 본인만 | `inspections/views.py` |
 | S1 ~ S3 | 관리자 통계 | IsAdminUser | - | `dashboard/views.py` |
+| L1 | 관절 프레임 받기 | IsAuthenticated | 지금은 재생 스크립트가 일반 로그인으로 보냄. 로그인한 누구나 라인을 멈출 수 있어서 나중에 장치 전용 인증으로 바꿈 | `safety/views.py` |
+| L2 | 라인 상태 | IsAuthenticated | - | `safety/views.py` |
+| L3 | 라인 재가동 | IsAdminUser | 이미 가동 중이면 409 | `safety/views.py` |
 
 ---
 
