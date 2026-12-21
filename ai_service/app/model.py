@@ -92,6 +92,7 @@ def ai_model_predict(image):
             "name": str, "version": str, "weights_path": str, "imgsz": int, "conf_threshold": float,
         },
         "inference_ms": float,   # 김치 영역 찾기 + 창 추론 + 합치기 전체 시간
+        "lock_wait_ms": float,   # predict_lock 앞에서 기다린 시간 (로그용, 응답에는 안 넣음)
     }
     - bbox 는 원본 이미지 기준 픽셀 좌표
     - OK/NG 판정(is_defect · confidence)은 하지 않음 → Django ai_gateway 가 업무 규칙으로 판정
@@ -105,7 +106,8 @@ def ai_model_predict(image):
     with predict_lock:
         AI_INFLIGHT.dec()                      # 줄에서 빠져 추론 시작
         start = time.perf_counter()
-        AI_LOCK_WAIT.observe(start - wait_start)
+        lock_wait_ms = round((start - wait_start) * 1000, 2)
+        AI_LOCK_WAIT.observe(lock_wait_ms / 1000)
 
         # Pillow(RGB) → OpenCV(BGR) : 학습 · 평가 때 cv2.imread 로 읽은 것과 같은 색 순서
         img = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
@@ -146,4 +148,5 @@ def ai_model_predict(image):
             "conf_threshold": CONF,
         },
         "inference_ms": inference_ms,
+        "lock_wait_ms": lock_wait_ms,
     }

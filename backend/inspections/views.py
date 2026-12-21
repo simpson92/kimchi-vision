@@ -1,6 +1,4 @@
-import logging
 import mimetypes
-import time
 
 from django.core.files.storage import default_storage
 from django.http import FileResponse
@@ -26,10 +24,7 @@ from .services import (
     InspectionError,
     ModelCompatibilityError,
     inspection_queue,
-    to_elapsed_ms,
 )
-
-logger = logging.getLogger(__name__)
 
 
 @ensure_csrf_cookie
@@ -83,9 +78,6 @@ def job_create(request):
     - 실제 검사(AI 호출 + 저장)는 Celery Worker 가 실행 (inspections/tasks.py → services.inspection_run_queued)
     - 결과는 I3(GET /inspections/api/jobs/{job_id}/)로 확인 → 화면(main.js)이 1초마다 확인(polling)
     """
-    start = time.perf_counter()
-    logger.info("event=request_received user_id=%s", request.user.pk)
-
     # 1️⃣ 요청 검사 (이미지가 아니거나 10MB 초과면 여기서 400, DB 에는 아무것도 안 남음)
     serializer = InspectionRunInputSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -100,17 +92,9 @@ def job_create(request):
             status=status.HTTP_409_CONFLICT,
         )
     except InspectionError as error:
-        logger.warning(
-            "event=response_sent job_id=%s status=%s duration_ms=%s",
-            error.job.pk, error.status_code, to_elapsed_ms(start),
-        )
         return Response({"detail": error.message, "job_id": error.job.pk}, status=error.status_code)
 
     # 3️⃣ 접수 번호 반환
-    logger.info(
-        "event=response_sent job_id=%s status=202 duration_ms=%s",
-        job.pk, to_elapsed_ms(start),
-    )
     return Response({"job_id": job.pk, "status": job.status}, status=status.HTTP_202_ACCEPTED)
 
 
