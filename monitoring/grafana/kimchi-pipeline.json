@@ -1,7 +1,7 @@
 {
   "title": "AI Pipeline Monitoring · 김치 이물 검사",
   "uid": "kimchi-pipeline",
-  "description": "12-4 모니터링 시나리오 기획서 v3 · 07 Grafana 패널 (S1-1 · S1-2 · S1-3)",
+  "description": "12-4 모니터링 시나리오 기획서 v3 · 07 Grafana 패널 (S1 · S2 · S3)",
   "tags": [
     "kimchi",
     "monitoring"
@@ -492,7 +492,7 @@
       "id": 8,
       "type": "state-timeline",
       "title": "서버 살아 있음 (up)",
-      "description": "1 = Prometheus 가 가져오기 성공, 0 = 실패. S1-2 에서 ai 가 0 으로 떨어지는지 확인",
+      "description": "1 = Prometheus 가 가져오기 성공, 0 = 실패. S2 에서 ai 가 0 으로 떨어지는지 확인",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
