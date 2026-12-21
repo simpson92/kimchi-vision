@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'inspections',   # 검사 화면 · 추론 API · 검사 기록
     'ai_gateway',    # FastAPI(AI 서버) 호출 통로
     'dashboard',     # 원본 · 마트 · 통계
+    'safety',        # S4 작업자 쓰러짐 감지 · 라인 정지 (12회차 모니터링)
 ]
 
 MIDDLEWARE = [
