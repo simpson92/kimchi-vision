@@ -31,6 +31,10 @@ class LineRunningCollector:
         from .models import LineState
 
         gauge = GaugeMetricFamily("kimchi_line_running", "라인 가동 여부 (1 가동 · 0 정지)", labels=["line"])
-        for name, status in LineState.objects.values_list("name", "status"):
+        try:
+            rows = list(LineState.objects.values_list("name", "status"))
+        except Exception:   # DB 를 못 쓸 때(DB 장애 · DB 를 막은 테스트)도 /metrics 전체가 깨지지 않게 → 이 지표만 비움
+            rows = []
+        for name, status in rows:
             gauge.add_metric([name], 1 if status == LineState.Status.RUNNING else 0)
         yield gauge
