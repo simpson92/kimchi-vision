@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from inspections.models import Device
 from .fall_rules import FallJudge
+from .metrics import FALL_EVENTS, FALL_STOP, JOBS_REJECTED, LINE_DOWNTIME, POSE_FRAMES
 from .models import FallEvent, LineState
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,7 @@ def line_intake_blocked(user):
     line = line_get()
     if line.status != LineState.Status.STOPPED:
         return False
+    JOBS_REJECTED.labels(reason="line_stopped").inc()
     logger.warning("event=intake_rejected line=%s reason=line_stopped user_id=%s", line.name, user.pk)
     return True
 
@@ -44,6 +46,7 @@ def pose_frame_handle(device_name, frame):
     프레임 1장 처리 → {"score", "fall", "fall_event_id"}
     - 관절이 안 보이는 프레임은 score None (판정에서 빠짐)
     """
+    POSE_FRAMES.labels(device=device_name).inc()
     with _judges_lock:
         judge = _judges.setdefault(device_name, FallJudge())
         result = judge.add(frame["t"], frame["person"], timezone.now())
@@ -87,6 +90,8 @@ def line_stop(device_name, result, frame_no):
         stopped_at=now,
     )
     stop_ms = int((now - fallen_at).total_seconds() * 1000)
+    FALL_EVENTS.labels(device=device_name).inc()
+    FALL_STOP.observe(stop_ms / 1000)
     logger.warning(
         "event=fall_detected fall_id=%s device=%s score=%.2f frame=%s",
         event.pk, device_name, result["score"], frame_no,
@@ -119,6 +124,7 @@ def line_resume(user):
         event.resumed_by = user
         event.save(update_fields=["resumed_at", "resumed_by"])
 
+    LINE_DOWNTIME.observe(downtime_ms / 1000)
     with _judges_lock:
         _judges.clear()               # 멈춰 있던 동안의 프레임은 버리고 새로 봄
 
