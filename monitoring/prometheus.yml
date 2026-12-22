@@ -6,6 +6,10 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
+  - job_name: prometheus      # Prometheus 자기 자신 (수집 상태 · 메모리, 강사님 12-3 기본 패널)
+    static_configs:
+      - targets: ["localhost:9090"]
+
   - job_name: backend         # Django · HTTP 요청 수 · 응답시간 · CPU · 메모리
     static_configs:
       - targets: ["django:8000"]

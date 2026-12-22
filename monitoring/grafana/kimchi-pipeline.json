@@ -500,7 +500,7 @@
       "gridPos": {
         "x": 0,
         "y": 25,
-        "w": 8,
+        "w": 6,
         "h": 8
       },
       "targets": [
@@ -548,9 +548,9 @@
         "uid": "${datasource}"
       },
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 25,
-        "w": 8,
+        "w": 6,
         "h": 8
       },
       "targets": [
@@ -559,7 +559,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(process_cpu_seconds_total{job=~\"backend|ai\"}[1m])",
+          "expr": "rate(process_cpu_seconds_total{job=~\"prometheus|backend|ai\"}[1m])",
           "legendFormat": "{{job}}",
           "refId": "A"
         }
@@ -597,9 +597,9 @@
         "uid": "${datasource}"
       },
       "gridPos": {
-        "x": 16,
+        "x": 12,
         "y": 25,
-        "w": 8,
+        "w": 6,
         "h": 8
       },
       "targets": [
@@ -616,6 +616,55 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "메모리 사용 (RSS)",
+      "description": "프로세스가 실제로 쓰는 메모리. Prometheus 자기 자신 포함 (강사님 12-3 기본 패널). Worker 는 멀티프로세스 모드라 이 지표가 없음",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 25,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "process_resident_memory_bytes{job=~\"prometheus|backend|ai\"}",
+          "legendFormat": "{{job}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
