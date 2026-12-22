@@ -45,7 +45,9 @@ forward fastapi 18001:8001
 forward prometheus 19090:9090
 forward grafana 13000:3000
 
-# 5. 전체 Pod 상태 확인
+# 5. 포트포워딩이 연결될 시간을 잠깐 기다린 뒤 전체 Pod 상태 확인
+sleep 3
+
 k -n "$NS" get pods
 
 # 6. 각 서버 실제 응답 확인 (Django 는 /health/ 가 없어 첫 화면 상태 코드로 확인)
