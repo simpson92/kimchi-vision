@@ -16,8 +16,10 @@ YAML 이 쓰는 이미지는 모두 `imagePullPolicy: Never` 라서, **아래 �
 1. 실행 중인 fastapi 컨테이너의 이미지에 `kimchi-ai:k8s` 이름표 붙이기
 
 ```
-docker tag "$(docker inspect --format '{{.Image}}' "$(docker compose ps -q fastapi)")" kimchi-ai:k8s
+docker tag "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q fastapi)")" kimchi-ai:k8s
 ```
+
+`{{.Image}}`(이미지 ID)로 하면 Docker Desktop(containerd 이미지 저장소)에서 `No such image: sha256:…` 가 날 수 있어 이미지 **이름**(`kimchi-ai:1.0`)으로 붙입니다. 붙인 뒤 `docker images kimchi-ai` 에서 `1.0` 과 `k8s` 의 IMAGE ID 가 같은지 확인합니다.
 
 2. Minikube 시작 (프로필 `kimchi-k8s`)
 
@@ -53,3 +55,53 @@ minikube -p kimchi-k8s cp <모델 경로>/bundle02_B_best.pt kimchi-k8s:/data/ki
 - 서비스 이름은 Docker Compose 와 같습니다 (`django` · `fastapi` · `worker` · `postgres` · `redis` · `prometheus` · `grafana`).
 - DB 는 새 저장공간(PVC)을 씁니다. Docker 의 기존 데이터는 옮기지 않으므로 관리자 계정(`createsuperuser`)을 새로 만들어야 합니다.
 - `01-config.yaml` 의 비밀번호는 로컬 실습용 값입니다. 실제 비밀번호 · Discord 웹훅 주소는 넣지 않습니다.
+
+## 매일 켜고 끄기
+
+처음 한 번 위 순서로 적용한 뒤에는 YAML 을 다시 적용할 필요가 없습니다.
+
+아래 `k` 는 새 터미널마다 한 번 정의하는 짧은 이름입니다.
+
+```
+k() { minikube -p kimchi-k8s kubectl -- --context=kimchi-k8s "$@"; }
+```
+
+```
+./deploy/start_k8s.sh
+```
+
+클러스터 시작 → 7개 Pod Ready 대기 → 포트포워딩 4개(아래 표) → 응답 확인까지 한 번에 합니다. 포트포워딩 로그는 `/tmp/kimchi-k8s-logs/`.
+
+| 서비스 | 주소 | 계정 |
+| --- | --- | --- |
+| Django | http://localhost:18000 | `createsuperuser` 로 만든 계정 (팀 규칙 `admin_k8s`) |
+| FastAPI | http://localhost:18001/docs | 없음 |
+| Prometheus | http://localhost:19090/targets | 없음 |
+| Grafana | http://localhost:13000 | `admin` / `01-config.yaml` 의 `grafana-secret` 값 (`.env` 를 읽지 않음, Django 계정과 별개) |
+
+끌 때 (데이터는 PVC 에 남음, **`minikube delete` 는 쓰지 않음**):
+
+```
+pkill -f 'port-forward svc/'
+```
+```
+minikube stop -p kimchi-k8s
+```
+
+- "포트 사용 중" 으로 멈추면 이전 포트포워딩이 남은 것이므로 `pkill -f 'port-forward svc/'` 후 다시 실행합니다.
+- Pod 가 바뀌면(삭제 · `scale` 축소) 그 Pod 에 붙어 있던 포트포워딩이 끊깁니다. 같은 방법으로 다시 켭니다.
+- 부하 스크립트(`scripts/s1_load.py`)는 `127.0.0.1:8000` 으로 접속합니다. Docker Compose 를 멈춘 상태에서 `k -n kimchi port-forward svc/django 8000:8000` 을 하나 더 켜거나, `BASE_URL` 을 `http://127.0.0.1:18000` 으로 바꿔 실행합니다.
+- 로그를 라벨로 볼 때(`k -n kimchi logs -l app=fastapi`)는 Pod 당 마지막 10줄만 나오므로 `--tail=-1` 을 붙입니다.
+
+## 자동 확장(HPA) 실습 때만
+
+```
+minikube -p kimchi-k8s addons enable metrics-server
+```
+```
+k apply -f deploy/k8s/11-hpa.yaml
+```
+
+metrics-server 가 없으면 HPA `TARGETS` 가 `<unknown>` 이라 늘어나지 않습니다. 실습이 끝나면 `k -n kimchi delete hpa fastapi` 로 지웁니다(HPA 가 있으면 `k scale` 로 바꾼 개수를 다시 바꿈).
+
+실행 결과와 실험(자동 복구 · 확장 · HPA · 알림)은 [docs/10 서비스배포및운영보고서 4 · 5장](../../docs/10_서비스배포및운영보고서.md).

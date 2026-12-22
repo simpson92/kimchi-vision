@@ -95,10 +95,13 @@ kimchi-vision/
 │   ├── 07_AI실험및성능개선보고서.md      (작성 예정)
 │   ├── 08_시스템모니터링및최적화보고서.md (12회차 모니터링 · 실험 · 알림)
 │   ├── 09_EdgeAI및장비연동보고서.md      (작성 예정)
-│   ├── 10_서비스배포및운영보고서.md      (1장 · 2장 Docker)
+│   ├── 10_서비스배포및운영보고서.md      (Docker · Kubernetes 배포 · 확장 · 장애 복구)
 │   ├── images/                   실행 및 실험 증명 자료 (ERD · 화면 · 검증 캡처)
 │   ├── reference/                개발 과정 참고 문서 (공통개발규약.md)
 │   └── daily_csv/                팀 일일 작업 기록
+├── deploy/                       Kubernetes(Minikube) 배포
+│   ├── k8s/                      YAML 12개 (00-namespace ~ 11-hpa) · README.md (준비 · 적용 순서)
+│   └── start_k8s.sh              클러스터 시작 · 포트포워딩 4개 한 번에
 ├── backend/                      Django 웹 서버 (:8000)
 │   ├── Dockerfile · .dockerignore  Backend 이미지 (django · worker 같이 씀)
 │   ├── config/                   settings.py · urls.py · celery.py (Celery 앱)
@@ -148,6 +151,7 @@ kimchi-vision/
 
 - **A. Docker 로 실행 (권장, 11회차~)** — 명령 몇 개로 5개를 한 번에 켭니다. 바로 아래 "Docker 로 실행".
 - **B. PC 에서 직접 실행** — 터미널을 3개 열어 FastAPI · Django · Worker 를 각각 실행합니다. 그 아래 "준비"부터.
+- **C. Kubernetes (Minikube) 로 실행 (13회차)** — 같은 이미지로 7개 서비스를 Minikube 에 배포합니다. 아래 "Kubernetes 로 실행".
 
 ### Docker 로 실행
 
@@ -214,6 +218,27 @@ docker compose up -d
 - 모니터링 실험 S1 ~ S3 (레포 밖 사진 폴더, 아이디 · 비밀번호는 실행 중에 입력): `python3 scripts/s1_load.py --images ~/사진폴더` (S1 Worker 늘리기 · `.env` 의 `WORKER_CONCURRENCY=8` 후 `docker compose up -d worker`) · `scripts/s2_ai_stop.py` (AI 서버 30초 멈춤) · `scripts/s3_camera_burst.py` (30초 끊긴 뒤 몰림)
 - 모니터링 실험 S4 작업자 쓰러짐 (영상 · 관절 JSON 은 레포 밖): ① 공개 데이터셋 UR Fall Detection 의 cam0 **RGB** zip 을 `~/ai_vision/fall_videos/` 에 풀기 ② 영상 폴더에서 `uv run --project ai_service python scripts/fall_extract.py --src . --out ../fall_skeletons` (경로는 스크립트 맨 위 설명) ③ 서버 없이 규칙 확인 `python3 scripts/s4_rules_check.py ~/ai_vision/fall_skeletons` ④ 카메라 흉내 `python3 scripts/s4_fall_replay.py --json ~/ai_vision/fall_skeletons/fall-01-cam0-rgb.json` → 라인 정지 ⑤ 관리자로 `POST /safety/api/line/resume/` 재가동. 대시보드는 `monitoring/grafana/kimchi-safety.json` Import. Discord 알림은 `.env` 의 `DISCORD_WEBHOOK_URL` (비우면 알림만 건너뜀, 주소는 깃에 올리지 않음)
 - 검증 결과: [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md) · S4 는 [5장](docs/05_실행검증및연결도/05_S4작업자쓰러짐검증.md)
+
+### Kubernetes 로 실행
+
+처음 한 번: 이미지 이름표 · Minikube 시작 · 이미지 · 모델 넣기 · YAML 12개 적용 · 관리자 계정 만들기 — [deploy/k8s/README.md](deploy/k8s/README.md) 순서대로.
+
+그다음부터는 한 줄로 켭니다 (클러스터 시작 → 7개 Ready 대기 → 포트포워딩 4개 → 응답 확인).
+
+```bash
+./deploy/start_k8s.sh
+```
+
+| 서비스 | 주소 |
+| --- | --- |
+| Django | http://localhost:18000 |
+| FastAPI | http://localhost:18001/docs |
+| Prometheus | http://localhost:19090/targets |
+| Grafana | http://localhost:13000 |
+
+- 끄기: `pkill -f 'port-forward svc/'` → `minikube stop -p kimchi-k8s` (데이터 유지). **`minikube delete` 는 쓰지 마세요** — DB 저장공간까지 지워집니다.
+- Docker 의 DB 는 옮기지 않고 새로 시작합니다 (관리자 계정 `admin_k8s` 따로).
+- 배포 결과 · 자동 복구 · 확장 · HPA · 알림 실험: [10 서비스배포및운영보고서 4 · 5장](docs/10_서비스배포및운영보고서.md), 규칙은 [공통개발규약 15장](docs/reference/공통개발규약.md).
 
 아래부터는 **B. PC 에서 직접 실행** 방법입니다.
 
@@ -387,7 +412,7 @@ uv run python manage.py test
 | --- | --- |
 | [08_시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) | 시스템 문제를 어떻게 발견하고 개선했는가? 지표 M01 ~ M06 · 실험 A ~ D · Worker 8 비교 · Grafana 알림 |
 | [09_EdgeAI및장비연동보고서](docs/09_EdgeAI및장비연동보고서.md) | (작성 예정) AI 서비스를 실제 장비와 어떻게 연결했는가? |
-| [10_서비스배포및운영보고서](docs/10_서비스배포및운영보고서.md) | 서비스를 어떻게 배포하고 운영했는가? 배포 아키텍처 · Docker (EC2 · CI/CD · Kubernetes 작성 예정) |
+| [10_서비스배포및운영보고서](docs/10_서비스배포및운영보고서.md) | 서비스를 어떻게 배포하고 운영했는가? 배포 아키텍처 · Docker · Kubernetes (실험 K8S-C · E · F · H, 운영 기록). EC2 · CI/CD 작성 예정 |
 
 **참고 문서**
 
