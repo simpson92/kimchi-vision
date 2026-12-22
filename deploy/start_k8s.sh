@@ -22,6 +22,12 @@ do
     k -n "$NS" rollout status deployment/"$deploy" --timeout=900s
 done
 
+# 2-1. Pod 가 실제로 Ready 가 될 때까지 대기
+#      (minikube stop 뒤 다시 켜면 rollout status 는 예전 상태를 보고 바로 끝나므로 Pod 를 직접 확인)
+k -n "$NS" wait pod \
+    -l 'app in (postgres,redis,fastapi,django,worker,prometheus,grafana)' \
+    --for=condition=Ready --timeout=900s
+
 # 3. 포트가 이미 사용 중이면 중단 (이전 포트포워딩이 남아 있는 경우)
 for port in 18000 18001 19090 13000
 do
