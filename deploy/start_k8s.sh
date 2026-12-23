@@ -56,13 +56,13 @@ sleep 3
 
 k -n "$NS" get pods
 
-# 6. 각 서버 실제 응답 확인 (Django 는 /health/ 가 없어 첫 화면 상태 코드로 확인)
+# 6. 각 서버 실제 응답 확인
 curl_check() {
     curl -fsS --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 "$@"
     echo
 }
 
-curl_check -o /dev/null -w "django %{http_code}" http://localhost:18000/
+curl_check http://localhost:18000/health/
 curl_check http://localhost:18001/health
 curl_check http://localhost:19090/-/ready
 curl_check http://localhost:13000/api/health

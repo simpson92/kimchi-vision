@@ -31,19 +31,15 @@ spec:
     spec:
       containers:
       - name: worker
-        image: kimchi-backend:1.0
+        image: kimchi-backend:1.1
         imagePullPolicy: Never
         command:
-        - celery
-        - -A
-        - config
-        - worker
-        - -l
-        - info
-        - --concurrency
-        - $(WORKER_CONCURRENCY)
-        - --hostname
-        - worker@$(POD_NAME)
+        - sh
+        - -c
+        - >-
+          rm -f /tmp/prometheus/*.db &&
+          exec celery -A config worker -l info
+          --concurrency "$WORKER_CONCURRENCY" --hostname "worker@$POD_NAME"
         envFrom:
         - configMapRef:
             name: kimchi-config

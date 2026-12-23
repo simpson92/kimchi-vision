@@ -10,7 +10,7 @@ spec:
       restartPolicy: Never
       containers:
       - name: migrate
-        image: kimchi-backend:1.0
+        image: kimchi-backend:1.1
         imagePullPolicy: Never
         envFrom:
         - configMapRef:
