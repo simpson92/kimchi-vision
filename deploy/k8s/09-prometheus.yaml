@@ -21,8 +21,6 @@ data:
 
       - job_name: pipeline
         metrics_path: /pipeline-metrics
-        scrape_interval: 10s
-        scrape_timeout: 8s
         static_configs:
           - targets: ["django:8000"]
 

@@ -4,7 +4,7 @@
 
 ## 먼저 준비할 것 (처음 한 번)
 
-YAML 이 쓰는 이미지는 모두 `imagePullPolicy: Never` 라서, **아래 이름의 이미지가 Minikube 안에 있어야** Pod 가 뜹니다. 없으면 `ErrImageNeverPull` 로 멈춥니다.
+직접 만든 이미지 2개는 `imagePullPolicy: Never` 라서, **아래 이름의 이미지가 Minikube 안에 있어야** Pod 가 뜹니다. 없으면 `ErrImageNeverPull` 로 멈춥니다. 공식 이미지 4개(`postgres:18` · `redis:8` · `prom/prometheus:v3.13.5` · `grafana/grafana:13.3.0`)는 없으면 인터넷에서 자동으로 받습니다.
 
 | 이미지 | 쓰는 파일 | 만드는 방법 |
 | --- | --- | --- |
@@ -49,7 +49,63 @@ minikube -p kimchi-k8s cp <모델 경로>/bundle02_B_best.pt kimchi-k8s:/data/ki
 
 ## 적용 순서
 
-`00` → `01` → `02` → `03` · `04` → `05` → `06`(마이그레이션 Job 이 끝날 때까지 기다림) → `07` · `08` → `09` · `10`. `11-hpa.yaml` 은 자동 확장 실습 때만 적용합니다.
+`00` → `01` → `02` → `03` · `04` → `05` → `06`(마이그레이션 Job 이 끝날 때까지 기다림) → `07` · `08` → `09` · `10`. `11-hpa.yaml` 은 자동 확장 실습 때만 적용합니다. 명령은 레포 루트에서 실행합니다.
+
+1. 짧은 이름 `k` 만들기 (새 터미널마다 한 번)
+
+```
+k() { minikube -p kimchi-k8s kubectl -- --context=kimchi-k8s "$@"; }
+```
+
+2. 네임스페이스 · 설정 · 저장공간
+
+```
+k apply -f deploy/k8s/00-namespace.yaml -f deploy/k8s/01-config.yaml -f deploy/k8s/02-storage.yaml
+```
+
+3. DB · Redis · AI 서버를 띄우고 준비될 때까지 기다리기
+
+```
+k apply -f deploy/k8s/03-postgres.yaml -f deploy/k8s/04-redis.yaml -f deploy/k8s/05-fastapi.yaml
+```
+```
+k -n kimchi wait pod -l 'app in (postgres,redis,fastapi)' --for=condition=Ready --timeout=900s
+```
+
+4. DB 테이블 만들기 (Job 이 끝날 때까지 기다림)
+
+```
+k apply -f deploy/k8s/06-migrate.yaml
+```
+```
+k -n kimchi wait job/migrate --for=condition=Complete --timeout=300s
+```
+
+5. Django · Worker · Prometheus · Grafana
+
+```
+k apply -f deploy/k8s/07-django.yaml -f deploy/k8s/08-worker.yaml -f deploy/k8s/09-prometheus.yaml -f deploy/k8s/10-grafana.yaml
+```
+
+6. 전체 Ready 대기 · 포트포워딩 · 응답 확인
+
+```
+./deploy/start_k8s.sh
+```
+
+7. 관리자 계정 만들기 (이름은 팀 규칙 `admin_k8s`)
+
+```
+k -n kimchi exec -it deployment/django -- python manage.py createsuperuser
+```
+
+8. Grafana 첫 설정 (http://localhost:13000, 화면에서 한 번만)
+
+- Connections → Data sources → Add data source → Prometheus → URL `http://prometheus:9090` → Save & test
+- Dashboards → New → Import → `monitoring/grafana/kimchi-pipeline.json` 올리기 → 데이터 소스 선택 (S4 는 `kimchi-safety.json`)
+- 알림 규칙은 [08 시스템모니터링및최적화보고서 4장](../../docs/08_시스템모니터링및최적화보고서.md) 값대로 만듭니다.
+
+참고
 
 - 네임스페이스: `kimchi`
 - 서비스 이름은 Docker Compose 와 같습니다 (`django` · `fastapi` · `worker` · `postgres` · `redis` · `prometheus` · `grafana`).
@@ -59,12 +115,6 @@ minikube -p kimchi-k8s cp <모델 경로>/bundle02_B_best.pt kimchi-k8s:/data/ki
 ## 매일 켜고 끄기
 
 처음 한 번 위 순서로 적용한 뒤에는 YAML 을 다시 적용할 필요가 없습니다.
-
-아래 `k` 는 새 터미널마다 한 번 정의하는 짧은 이름입니다.
-
-```
-k() { minikube -p kimchi-k8s kubectl -- --context=kimchi-k8s "$@"; }
-```
 
 ```
 ./deploy/start_k8s.sh
@@ -92,6 +142,19 @@ minikube stop -p kimchi-k8s
 - Pod 가 바뀌면(삭제 · `scale` 축소) 그 Pod 에 붙어 있던 포트포워딩이 끊깁니다. 같은 방법으로 다시 켭니다.
 - 부하 스크립트(`scripts/s1_load.py`)는 `127.0.0.1:8000` 으로 접속합니다. Docker Compose 를 멈춘 상태에서 `k -n kimchi port-forward svc/django 8000:8000` 을 하나 더 켜거나, `BASE_URL` 을 `http://127.0.0.1:18000` 으로 바꿔 실행합니다.
 - 로그를 라벨로 볼 때(`k -n kimchi logs -l app=fastapi`)는 Pod 당 마지막 10줄만 나오므로 `--tail=-1` 을 붙입니다.
+
+## S4 쓰러짐 Discord 알림 (선택)
+
+웹훅 주소는 YAML 에 쓰지 않고, 루트 `.env` 의 `DISCORD_WEBHOOK_URL` 값을 클러스터 안 Secret `discord-secret` 으로만 넣습니다. 이 Secret 이 없어도 Django 는 정상으로 뜨고 S4 알림만 건너뜁니다. Grafana 알림(Contact point)과는 별개입니다.
+
+```
+k -n kimchi create secret generic discord-secret --from-literal=DISCORD_WEBHOOK_URL="$(grep '^DISCORD_WEBHOOK_URL=' .env | cut -d= -f2- | tr -d "\"'\r")"
+```
+```
+k -n kimchi rollout restart deployment/django
+```
+
+Django Pod 가 바뀌므로 포트포워딩을 다시 켭니다.
 
 ## 자동 확장(HPA) 실습 때만
 
