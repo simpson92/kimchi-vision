@@ -1,6 +1,6 @@
 # deploy/k8s — Kubernetes (Minikube) 배포 설정
 
-13회차 Kubernetes 실습용 YAML 12개입니다. 기존 Docker Compose 설정과 Python 코드는 바꾸지 않고, 이미 만든 Docker 이미지를 Minikube 에서 그대로 씁니다.
+13회차 Kubernetes 실습용 YAML 12개입니다. Docker Compose 에서 만든 Docker 이미지를 Minikube 에서 그대로 씁니다.
 
 ## 먼저 준비할 것 (처음 한 번)
 
@@ -8,7 +8,7 @@
 
 | 이미지 | 쓰는 파일 | 만드는 방법 |
 | --- | --- | --- |
-| `kimchi-backend:1.0` | 06-migrate · 07-django · 08-worker | Docker Compose 때 만든 이미지 그대로 |
+| `kimchi-backend:1.1` | 06-migrate · 07-django · 08-worker | `docker compose build django` 로 만든 이미지 그대로 |
 | `kimchi-ai:k8s` | 05-fastapi | Docker Compose 로 **지금 실행 중인 fastapi 컨테이너의 이미지**에 이름표를 하나 더 붙임 (아래 명령) |
 
 `kimchi-ai:k8s` 를 따로 붙이는 이유: `kimchi-ai:1.0` 이름표는 다시 빌드하면 새 이미지로 옮겨 가므로, 실제로 검증한 이미지를 고정해서 쓰기 위함입니다.
@@ -19,7 +19,7 @@
 docker tag "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q fastapi)")" kimchi-ai:k8s
 ```
 
-`{{.Image}}`(이미지 ID)로 하면 Docker Desktop(containerd 이미지 저장소)에서 `No such image: sha256:…` 가 날 수 있어 이미지 **이름**(`kimchi-ai:1.0`)으로 붙입니다. 붙인 뒤 `docker images kimchi-ai` 에서 `1.0` 과 `k8s` 의 IMAGE ID 가 같은지 확인합니다.
+`{{.Image}}`(이미지 ID)로 하면 Docker Desktop(containerd 이미지 저장소)에서 `No such image: sha256:…` 가 날 수 있어 이미지 **이름**(`kimchi-ai:1.0`)으로 붙입니다. 붙인 뒤 `docker images kimchi-ai` 에서 `1.0` 과 `k8s` 의 IMAGE ID 가 같은지 확인합니다. 컨테이너를 켠 뒤에 이미지를 다시 빌드했다면 `kimchi-ai:1.0` 이 새 이미지로 옮겨 가 있으므로, 먼저 `docker compose up -d --force-recreate fastapi` 로 컨테이너를 새로 만들고 검사 1건을 확인한 뒤에 붙입니다. 이미 `kimchi-ai:k8s` 가 있으면 이 명령을 다시 하지 않습니다.
 
 2. Minikube 시작 (프로필 `kimchi-k8s`)
 
@@ -30,7 +30,7 @@ minikube start -p kimchi-k8s --driver=docker --container-runtime=containerd --cp
 3. 이미지 넣기
 
 ```
-minikube -p kimchi-k8s image load kimchi-backend:1.0
+minikube -p kimchi-k8s image load kimchi-backend:1.1
 ```
 ```
 minikube -p kimchi-k8s image load kimchi-ai:k8s
@@ -110,7 +110,7 @@ k -n kimchi exec -it deployment/django -- python manage.py createsuperuser
 - 네임스페이스: `kimchi`
 - 서비스 이름은 Docker Compose 와 같습니다 (`django` · `fastapi` · `worker` · `postgres` · `redis` · `prometheus` · `grafana`).
 - DB 는 새 저장공간(PVC)을 씁니다. Docker 의 기존 데이터는 옮기지 않으므로 관리자 계정(`createsuperuser`)을 새로 만들어야 합니다.
-- `01-config.yaml` 의 비밀번호는 로컬 실습용 값입니다. 실제 비밀번호 · Discord 웹훅 주소는 넣지 않습니다.
+- `01-config.yaml` 의 비밀번호 · `DJANGO_SECRET_KEY` 는 로컬 실습용 값입니다. 실제 비밀번호 · Discord 웹훅 주소는 넣지 않습니다.
 
 ## 매일 켜고 끄기
 
@@ -152,6 +152,34 @@ k -n kimchi create secret generic discord-secret --from-literal=DISCORD_WEBHOOK_
 ```
 ```
 k -n kimchi rollout restart deployment/django
+```
+
+Django Pod 가 바뀌므로 포트포워딩을 다시 켭니다.
+
+## Backend 이미지를 새 버전으로 바꿀 때
+
+`compose.yaml` 과 `06` · `07` · `08` 의 이미지 버전을 같이 올린 뒤(예: `1.1` → `1.2`) 아래 순서로 합니다. 끝난 `migrate` Job 은 이미지를 바꿀 수 없어서 먼저 지웁니다(DB 데이터는 안 지워짐).
+
+```
+docker compose build django
+```
+```
+minikube -p kimchi-k8s image load kimchi-backend:1.2
+```
+```
+k -n kimchi delete job migrate
+```
+```
+k apply -f deploy/k8s/01-config.yaml -f deploy/k8s/06-migrate.yaml
+```
+```
+k -n kimchi wait job/migrate --for=condition=Complete --timeout=300s
+```
+```
+k apply -f deploy/k8s/07-django.yaml -f deploy/k8s/08-worker.yaml
+```
+```
+k -n kimchi rollout status deployment/django
 ```
 
 Django Pod 가 바뀌므로 포트포워딩을 다시 켭니다.

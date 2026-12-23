@@ -13,6 +13,7 @@ dependencies = [
     "django-prometheus>=2.4.0",
     "djangorestframework>=3.18.3",
     "djangorestframework-simplejwt>=5.5.1",
+    "gunicorn>=27.0.1",
     "pandas==3.1.2",
     "pillow>=13.0.0",
     "prometheus-client>=0.27.0",
@@ -20,6 +21,7 @@ dependencies = [
     "pyarrow==26.0.1",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
+    "whitenoise>=6.12.0",
 ]
 
 [dependency-groups]

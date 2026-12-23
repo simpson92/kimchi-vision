@@ -1,6 +1,6 @@
 """
 [S4] 관절 프레임 받기 → 쓰러짐 판정 → 라인 정지
-- 카메라마다 FallJudge 1개를 메모리에 둠 (runserver 1개라 충분, 서버가 여러 개가 되면 Redis 로 옮겨야 함)
+- 카메라마다 FallJudge 1개를 메모리에 둠 (gunicorn 프로세스 1개라 충분, 여러 개가 되면 Redis 로 옮겨야 함)
 - 정지는 트랜잭션 안에서 LineState 를 잠그고 바꿈 → 두 카메라가 동시에 쓰러짐을 보내도 기록은 1건
 """
 import logging

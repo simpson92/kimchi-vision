@@ -157,11 +157,16 @@ kimchi-vision/
 
 준비: Docker Desktop(WSL 연동) 또는 Docker Engine + Compose v2, 모델 `AI/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외, 팀원에게 받기). 레포 루트에서 실행합니다.
 
-1. 환경변수 파일 만들기 → `.env` 를 열어 `DB_PASSWORD` · `POSTGRES_PASSWORD` 두 개를 정해서 적기 (`GRAFANA_ADMIN_PASSWORD` 는 선택, 없으면 `admin`) (`.env` 는 Git 에 안 올라감)
+1. 환경변수 파일 만들기 → `.env` 를 열어 `DJANGO_SECRET_KEY`(아래 두 번째 명령으로 만든 값) · `DB_PASSWORD` · `POSTGRES_PASSWORD` 세 개를 적기 (`GRAFANA_ADMIN_PASSWORD` 는 선택, 없으면 `admin`) (`.env` 는 Git 에 안 올라감)
 
 ```bash
 cp .env.example .env
 ```
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+`DJANGO_SECRET_KEY` 가 없으면 Django 가 켜지지 않습니다. 12월 23일 이전에 만든 `.env` 를 쓰고 있으면 이 줄을 추가합니다. 값을 바꾸면 이미 로그인한 사람은 다시 로그인해야 합니다.
 
 2. 이미지 빌드 (처음엔 AI 이미지 때문에 몇 분)
 
@@ -206,7 +211,7 @@ docker compose up -d
 | --- | --- |
 | 상태 보기 (7개 Up, 3개 healthy) | `docker compose ps` |
 | 로그 보기 | `docker compose logs -f django worker fastapi` |
-| 테스트 (135개) | `docker compose run --rm django python manage.py test` |
+| 테스트 (136개) | `docker compose run --rm django python manage.py test` |
 | 끄기 (데이터 유지) | `docker compose down` |
 | 코드 고친 뒤 다시 | `docker compose up -d --build` |
 
@@ -283,7 +288,7 @@ sudo -u postgres createdb --owner=kimchi_app kimchi_vision
 - `--createdb` 는 `manage.py test` 가 테스트용 DB 를 만들고 지우는 데 필요합니다. 슈퍼유저 권한은 주지 않습니다.
 - WSL 을 다시 켜면 서버가 꺼져 있을 수 있습니다. 그때는 `sudo service postgresql start` 만 다시 합니다. 켜져 있는지는 `pg_lsclusters` 의 `online` 으로 확인합니다.
 
-접속 정보 파일을 만듭니다. `backend/.env.example` 을 복사한 뒤 `backend/.env` 의 `DB_PASSWORD` 에 위에서 정한 비밀번호를 넣습니다. `.env` 는 Git 에 올라가지 않습니다.
+접속 정보 파일을 만듭니다. `backend/.env.example` 을 복사한 뒤 `backend/.env` 의 `DB_PASSWORD` 에 위에서 정한 비밀번호를, `DJANGO_SECRET_KEY` 에 `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` 로 만든 값을 넣습니다. `.env` 는 Git 에 올라가지 않습니다.
 
 ```bash
 cd backend
@@ -294,6 +299,8 @@ cp .env.example .env
 
 | 변수 | 예시값 | 뜻 |
 | --- | --- | --- |
+| `DJANGO_SECRET_KEY` | (각자) | 로그인 · JWT 서명용 비밀 키 (없으면 Django 가 안 켜짐) |
+| `DJANGO_DEBUG` | `true` | 개발 모드. `runserver` 로 실행할 때 `false` 면 CSS · JS 가 안 보일 수 있음 |
 | `DB_NAME` | `kimchi_vision` | DB 이름 |
 | `DB_USER` | `kimchi_app` | 앱 전용 계정 |
 | `DB_PASSWORD` | (각자) | 계정 비밀번호 |
@@ -382,7 +389,7 @@ uv run celery -A config worker -l info --concurrency 2
 uv run python manage.py test
 ```
 
-- AI 서버 · Redis · Worker 없이 84개가 통과해야 합니다 (2026-12-15 기준, PostgreSQL). PostgreSQL 은 켜져 있어야 합니다. 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
+- AI 서버 · Redis · Worker 없이 136개가 통과해야 합니다 (2026-12-23 기준, PostgreSQL). PostgreSQL 은 켜져 있어야 합니다. 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
 - `uv` 없이 `pip install -r requirements.txt` 로 설치해도 됩니다 (새 가상환경에서 확인, 05 실행검증및연결도 V-DB-13).
 
 ---

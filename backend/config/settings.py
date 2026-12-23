@@ -23,11 +23,13 @@ load_dotenv(BASE_DIR / ".env")
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-=-!0&c7t(b)-#97%_4mc5-h^m_-htv7)c%)n&sp)1s4ccbfi46'
+# 로그인 세션 · JWT 서명에 쓰는 비밀 키 : .env 에만 두고 코드 · 깃에 적지 않음 (없으면 서버가 켜지지 않음)
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# 개발할 때만 true (오류 화면에 코드 · 설정이 그대로 보임) · 적지 않으면 꺼짐
+DEBUG = os.getenv("DJANGO_DEBUG", "false").strip().lower() in (
+    "1", "true", "yes", "on"
+)
 
 # 비어 있으면 DEBUG 에서 localhost · 127.0.0.1 만 허용 → Prometheus 가 컨테이너 이름(django)으로 오면 400
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', 'django']
@@ -60,6 +62,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django_prometheus.middleware.PrometheusBeforeMiddleware',   # 맨 앞 : 요청 시작 시각
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',                # gunicorn 은 CSS · JS 를 직접 보내지 않아서 대신 보냄
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -143,6 +146,9 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
+
+# 이미지를 만들 때 collectstatic 이 CSS · JS 를 모아 두는 곳 (WhiteNoise 가 여기서 보냄)
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # 업로드 이미지 저장 위치 (검사 요청 이미지 → media/uploads/연/월/일/)
 # media/ 는 NDA 데이터라 .gitignore 로 Git 에서 제외되어 있습니다.
@@ -236,6 +242,8 @@ LOGGING = {
         },
     },
     "loggers": {
+        # DEBUG 가 꺼져 있어도 500 오류 내용이 터미널에 보이게 (기본값은 메일로만 보냄)
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "inspections": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "ai_gateway": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "safety": {"handlers": ["console"], "level": "INFO", "propagate": False},

@@ -4,6 +4,7 @@ metadata:
   name: kimchi-config
   namespace: kimchi
 data:
+  DJANGO_DEBUG: 'false'
   DB_NAME: kimchi_vision
   DB_HOST: postgres
   DB_PORT: '5432'
@@ -22,6 +23,7 @@ metadata:
   namespace: kimchi
 type: Opaque
 stringData:
+  DJANGO_SECRET_KEY: local-k8s-only-django-secret-key-not-for-production
   DB_USER: kimchi_app
   DB_PASSWORD: local-k8s-only
 ---

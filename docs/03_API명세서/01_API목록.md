@@ -28,6 +28,8 @@
 | AI-01 | AI 서버 상태 확인 | GET | `:8001/health` | 내부 (DRF 만 호출) | ✅ 있음 (6장) | F-06&nbsp;AI&nbsp;서버&nbsp;장애&nbsp;처리 | - |
 | AI-02 | AI 이물 검출 | POST | `:8001/predict` | 내부 (DRF 만 호출) | ✅ 있음 · 실제 모델 연결 (6장) | F-05&nbsp;AI&nbsp;추론<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시 | - |
 
+서버 상태 확인 주소 `GET /health/` 는 화면 · 업무 기능이 쓰지 않으므로 API ID 를 붙이지 않습니다. 로그인 없이 `200 {"status": "ok"}` 를 주고 Kubernetes readiness 와 `deploy/start_k8s.sh` 가 씁니다. DB · Redis 상태는 확인하지 않습니다(Django 가 요청을 받을 수 있는지만 봄).
+
 화면 주소 (화면 ID 는 04 화면설계서 1장에서 정의)
 
 | 화면 ID | 화면 | Method | URL | 권한 | 상태 | 기능 ID |
@@ -53,6 +55,7 @@
 | S1 ~ S3 | `dashboard/views.py` · `services.py` · `urls.py` (+ `config/urls.py` 에 `dashboard/` 연결) |
 | L1 ~ L3 | `safety/views.py` (`pose_frame_api` · `line_status_api` · `line_resume_api`) · `serializers.py` · `services.py` · `urls.py` (+ `config/urls.py` 에 `safety/` 연결), 판정 규칙 `safety/fall_rules.py` |
 | I1 라인 정지 확인 | `inspections/views.py` 의 `job_list_create_api` 맨 앞 (`safety/services.py` 의 `line_intake_blocked`) |
+| `/health/` | `config/views.py` 의 `health_api` · `config/urls.py` |
 | 공개 `/media/` 제거 | `config/urls.py` (`static(MEDIA_URL…)` 삭제) |
 | AI-01 · AI-02 | `AI/app/main.py` (`health_api` · `predict_api`) · `model.py` (`ai_model_get` · `ai_model_predict`) · `config.py`, 호출은 `DRF/ai_gateway/services.py` 의 `ai_server_predict` |
 | 테스트 | 각 앱 `tests.py` — 권한(본인 · 남 · 관리자 · 비로그인) × API 별 상태 코드 |
