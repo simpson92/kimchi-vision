@@ -42,6 +42,13 @@ spec:
             name: kimchi-config
         - secretRef:
             name: kimchi-secret
+        env:
+        - name: DISCORD_WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: discord-secret
+              key: DISCORD_WEBHOOK_URL
+              optional: true
         ports:
         - containerPort: 8000
         resources:
