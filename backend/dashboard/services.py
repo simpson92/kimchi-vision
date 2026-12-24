@@ -1,5 +1,6 @@
 from datetime import date, datetime, time, timedelta
 
+from django.db import transaction
 from django.db.models import Avg, Count, Q, Sum
 from django.utils import timezone
 
@@ -8,6 +9,7 @@ from inspections.models import DetectionResult, InferenceEvent, InspectionJob
 from .models import InspectionMart, LakehouseRaw
 
 
+@transaction.atomic
 def mart_build_daily(target_date: date) -> InspectionMart:
     """
     [마트 만들기] 하루치 추론 결과 → 검사 마트 1줄
@@ -15,14 +17,19 @@ def mart_build_daily(target_date: date) -> InspectionMart:
     - 원본: InferenceEvent (recorded_at 기준)
     - 날짜는 settings.TIME_ZONE(Asia/Seoul) 기준 하루(00:00 ~ 다음 날 00:00)로 자릅니다.
       DB 에는 UTC 로 저장되므로, "한국 날짜"로 자르지 않으면 오전 9시 이전 검사가 전날로 잡혀요.
-    - 같은 날짜로 다시 부르면 새로 만들지 않고 덮어씁니다. (update_or_create)
+    - 같은 날짜로 다시 부르면 새로 만들지 않고 덮어씁니다.
       → 하루에 몇 번을 다시 실행해도 결과가 같습니다.
+    - 검사 2건이 동시에 끝나도 한 건씩 차례로 계산합니다. (그 날짜 줄을 잠근 뒤에 셈)
+      → 먼저 센 옛 숫자가 나중에 저장되어 건수가 줄어드는 일을 막습니다.
     """
 
     # 1️⃣ 한국 시간 기준 하루의 시작과 끝 (시작 ≤ recorded_at < 끝) — 기간 계산은 to_kst_range 하나로
     start, end = to_kst_range(target_date, target_date)
 
-    # 2️⃣ 그날의 추론 결과를 판정별로 한 번에 세기 (SQL 의 COUNT ... FILTER / CASE WHEN)
+    # 2️⃣ 그 날짜 줄을 잠그기 (없으면 0건으로 만들기) → 다른 Worker 는 여기서 기다림
+    mart, _ = InspectionMart.objects.select_for_update().get_or_create(date=target_date)
+
+    # 3️⃣ 그날의 추론 결과를 판정별로 한 번에 세기 (SQL 의 COUNT ... FILTER / CASE WHEN)
     counts = InferenceEvent.objects.filter(
         recorded_at__gte=start,
         recorded_at__lt=end,
@@ -33,16 +40,12 @@ def mart_build_daily(target_date: date) -> InspectionMart:
         total=Count("id"),
     )
 
-    # 3️⃣ 마트에 저장 (그 날짜 줄이 있으면 덮어쓰기, 없으면 새로 만들기)
-    mart, _ = InspectionMart.objects.update_or_create(
-        date=target_date,
-        defaults={
-            "ok_count": counts["ok"],
-            "ng_count": counts["ng"],
-            "unknown_count": counts["unknown"],
-            "total_count": counts["total"],
-        },
-    )
+    # 4️⃣ 마트에 저장 (덮어쓰기)
+    mart.ok_count = counts["ok"]
+    mart.ng_count = counts["ng"]
+    mart.unknown_count = counts["unknown"]
+    mart.total_count = counts["total"]
+    mart.save(update_fields=["ok_count", "ng_count", "unknown_count", "total_count"])
     return mart
 
 

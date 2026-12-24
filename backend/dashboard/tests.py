@@ -4,12 +4,14 @@ dashboard 테스트 : 일별 마트 집계 · 마트 제약조건
 실행 : python manage.py test dashboard
 """
 
+import threading
+import time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
-from django.test import TestCase
+from django.db import IntegrityError, connection, transaction
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -66,6 +68,38 @@ class MartBuildDailyTests(TestCase):
     def test_합계가_안_맞으면_DB가_막는다(self):
         with self.assertRaises(IntegrityError):
             InspectionMart.objects.create(date=date(2026, 1, 2), ok_count=1, ng_count=1, unknown_count=1, total_count=5)
+
+
+class MartBuildConcurrentTests(TransactionTestCase):
+    """검사 2건이 동시에 끝나는 상황 (진짜 commit 이 필요해서 TransactionTestCase)"""
+
+    def test_다른_Worker_가_저장_중이면_기다렸다가_최신_건수로_센다(self):
+        day = date(2026, 12, 4)
+        model = AIModel.objects.create(
+            name="kimchi-yolo11", version="bundle02_B", weights_path="w.pt", imgsz=1280, conf_threshold=0.25
+        )
+        mart_build_daily(day)
+
+        def build_in_thread():
+            try:
+                mart_build_daily(day)
+            finally:
+                connection.close()
+
+        worker = threading.Thread(target=build_in_thread)
+        with transaction.atomic():
+            InspectionMart.objects.select_for_update().get(date=day)     # 다른 Worker 가 잡고 있는 상태
+            worker.start()
+            time.sleep(0.5)                                              # worker 가 잠금 앞에서 기다릴 시간
+            job = InspectionJob.objects.create(img_path="uploads/x.jpg", status="SUCCESS")
+            InferenceEvent.objects.create(
+                job=job, ai_model=model, decision="OK",
+                file_name="x.jpg", detection_count=0, recorded_at=datetime(2026, 12, 4, 10, 0, tzinfo=KST),
+            )
+        worker.join(timeout=10)
+
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(InspectionMart.objects.get(date=day).total_count, 1)
 
 
 class StatsSummaryApiTests(APITestCase):

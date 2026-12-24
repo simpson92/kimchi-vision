@@ -44,6 +44,8 @@
 start = datetime.combine(target_date, time.min, tzinfo=Asia/Seoul)   # 그날 00:00 (한국)
 end = start + timedelta(days=1)                                     # 다음 날 00:00
 
+mart, _ = InspectionMart.objects.select_for_update().get_or_create(date=target_date)   # 그 날짜 줄 잠그기
+
 InferenceEvent.objects.filter(recorded_at__gte=start, recorded_at__lt=end).aggregate(
     ok=Count("id", filter=Q(decision="OK")),
     ng=Count("id", filter=Q(decision="NG")),
@@ -53,6 +55,7 @@ InferenceEvent.objects.filter(recorded_at__gte=start, recorded_at__lt=end).aggre
 ```
 
 - DB 는 UTC 로 저장하므로, **한국 날짜의 시작 · 끝을 시각으로 만들어서** 범위로 자릅니다. 이렇게 해야 한국 오전 9시 이전 검사가 전날로 잡히지 않습니다. (테스트: `dashboard/tests.py`)
+- 검사 2건이 동시에 끝나면 뒤에 온 Worker 는 잠금이 풀릴 때까지 기다렸다가 셉니다. 먼저 센 옛 숫자가 나중에 저장되어 건수가 줄어드는 일을 막습니다.
 
 마트로 만드는 통계 예시
 

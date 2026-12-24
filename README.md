@@ -138,7 +138,7 @@ kimchi-vision/
 
 | 구분 | 지금까지 결과 | 자세히 |
 | --- | --- | --- |
-| 웹 · API 검증 | 자동 테스트 136개 통과 (AI 서버 · Redis 없이, PostgreSQL, 2026-12-23) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
+| 웹 · API 검증 | 자동 테스트 139개 통과 (AI 서버 · Redis 없이, PostgreSQL, 2026-12-24) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
 | AI 서빙 | 실제 모델 추론 연결 (2026-12-08 exp001 → 지금은 `bundle02_B`), AI 서버 장애 시 503 안내 + 검사 실패(`FAILED`) 기록 | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
 | Docker 실행 | 코드 한 줄(`AI_SERVER_URL`)만 고치고 5개 컨테이너로 실행, 기존 DB 복원(24 = 24건) · 실제 검사 · 자동 테스트 (당시 84개) · 컨테이너 다시 만들어도 데이터 유지 (V-DOCKER-01 ~ 12) | [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md) |
 | 작업자 쓰러짐 (S4) | 관절 좌표만 받아 규칙으로 쓰러짐 판정 → 약 0.8초 안에 라인 정지 · 검사 접수 409 · Discord 알림, 관리자 재가동까지 멈춘 시간 지표 (V-SAFETY-01 ~ 12) | [05 실행검증및연결도 5장](docs/05_실행검증및연결도/05_S4작업자쓰러짐검증.md) |
@@ -225,7 +225,7 @@ docker compose up -d
 | --- | --- |
 | 상태 보기 (7개 Up, 3개 healthy) | `docker compose ps` |
 | 로그 보기 | `docker compose logs -f django worker fastapi` |
-| 테스트 (136개) | `docker compose run --rm django python manage.py test` |
+| 테스트 (139개) | `docker compose run --rm django python manage.py test` |
 | 끄기 (데이터 유지) | `docker compose down` |
 | 코드 고친 뒤 다시 | `docker compose up -d --build` |
 
@@ -403,7 +403,7 @@ uv run celery -A config worker -l info --concurrency 2
 uv run python manage.py test
 ```
 
-- AI 서버 · Redis · Worker 없이 136개가 통과해야 합니다 (2026-12-23 기준, PostgreSQL). PostgreSQL 은 켜져 있어야 합니다. 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
+- AI 서버 · Redis · Worker 없이 139개가 통과해야 합니다 (2026-12-24 기준, PostgreSQL). PostgreSQL 은 켜져 있어야 합니다. 모델을 고쳤으면 `uv run python manage.py makemigrations --check --dry-run` 도 실행합니다.
 - `uv` 없이 `pip install -r requirements.txt` 로 설치해도 됩니다 (새 가상환경에서 확인, 05 실행검증및연결도 V-DB-13).
 
 ---
