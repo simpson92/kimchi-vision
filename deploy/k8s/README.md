@@ -141,6 +141,7 @@ minikube stop -p kimchi-k8s
 - "포트 사용 중" 으로 멈추면 이전 포트포워딩이 남은 것이므로 `pkill -f 'port-forward svc/'` 후 다시 실행합니다.
 - Pod 가 바뀌면(삭제 · `scale` 축소) 그 Pod 에 붙어 있던 포트포워딩이 끊깁니다. 같은 방법으로 다시 켭니다.
 - 부하 스크립트(`scripts/s1_load.py`)는 `127.0.0.1:8000` 으로 접속합니다. Docker Compose 를 멈춘 상태에서 `k -n kimchi port-forward svc/django 8000:8000` 을 하나 더 켜거나, `BASE_URL` 을 `http://127.0.0.1:18000` 으로 바꿔 실행합니다.
+- 여러 장을 동시에 보내는 S3(`scripts/s3_camera_burst.py`)는 포트포워딩으로 보내면 접수가 `timed out` 됩니다. 새 터미널에서 `minikube -p kimchi-k8s service django -n kimchi --url` 을 켜 두고, 나온 주소를 `BASE_URL` 로 씁니다.
 - 로그를 라벨로 볼 때(`k -n kimchi logs -l app=fastapi`)는 Pod 당 마지막 10줄만 나오므로 `--tail=-1` 을 붙입니다.
 
 ## S4 쓰러짐 Discord 알림 (선택)
