@@ -2,6 +2,8 @@
 
 > 05 실행검증및연결도 · 4 / 6 · [목차로](README.md)
 
+> 실행한 날의 기록이라 폴더 · 모델 이름은 당시 그대로입니다. 2026-12-16 부터 `DRF/` → `backend/`, FastAPI 의 `AI/` → `ai_service/`, `kimchi/` → `AI/` 로 바뀌었습니다.
+
 | 항목 | 내용 |
 | --- | --- |
 | 목적 | 10회차까지 완성한 서비스(Django · Celery Worker · FastAPI · PostgreSQL · Redis)를 **코드는 그대로 두고 실행 환경만 Docker Compose 로 바꿨을 때**, 5개 컨테이너가 뜨고 기존 데이터 · 비동기 AI 검사가 그대로 동작하는지 확인 |

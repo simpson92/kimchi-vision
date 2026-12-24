@@ -20,10 +20,11 @@
 | AI 검사 | 이미지 업로드 → 바로 접수(202) → Celery Worker 가 FastAPI 실제 모델로 추론 → 화면이 상태를 확인해 판정 · 확신도 · 검출 목록 표시 (비동기, 2026-12-15) | ✅ |
 | 검사 기록 저장 | 요청 · 결과 · 검출 상세 · 원본을 한 번에 저장, 실패도 기록, 일별 마트 자동 갱신 | ✅ |
 | 검사 이력 API | 내 기록 목록 · 상세 · 이미지 · 숨김, 관리자는 전체 이력 | ✅ API · ✅ 내 이력 화면 `/history/` · 📋 관리자 전체 이력 화면 |
-| 관리자 통계 API | 요약 숫자 · 일별 OK/NG · 이물 종류별 검출 수 | ✅ API · 📋 화면 |
-| 검출 박스 표시 | 이미지 위에 이물 위치 그리기 | 📋 예정 |
+| 관리자 통계 | 요약 숫자 · 일별 OK/NG · 이물 종류별 검출 수 | ✅ API · ✅ 화면 `/dashboard/` |
+| 검출 박스 표시 | 이미지 위에 이물 위치 그리기 | ✅ 이력 상세 · 📋 검사 화면 |
+| 작업자 쓰러짐 감지 | 관절 좌표로 쓰러짐 판정 → 라인 정지 · 검사 접수 막기 · Discord 알림, 관리자 재가동 (S4) | ✅ API |
 
-전체 기능 목록(F-01 ~ F-19)은 [01_기능정의서](docs/01_기능정의서.md) 2장에 있습니다.
+전체 기능 목록(F-01 ~ F-21)은 [01_기능정의서](docs/01_기능정의서.md) 2장에 있습니다.
 
 ### 실제 구현 화면
 
@@ -55,6 +56,8 @@
 | DB | PostgreSQL 18 (드라이버 psycopg 3) — 2026-12-10 SQLite 에서 전환 |
 | 비동기 처리 | Redis 8 (작업 대기열) · Celery 5.7 (Worker) — 2026-12-15 |
 | 실행 환경 (컨테이너) | Docker · Docker Compose — 5개 컨테이너(django · worker · fastapi · postgres · redis), 이미지 `kimchi-backend` · `kimchi-ai` · `postgres:18` · `redis:8` — 2026-12-15 |
+| 모니터링 · 알림 | Prometheus · Grafana, Grafana 알림 → Discord — 2026-12-18 |
+| 배포 (로컬) | Kubernetes (Minikube) — YAML 12개, 7개 서비스 — 2026-12-22 |
 | 패키지 관리 | uv (Docker 이미지도 `uv.lock` 그대로 설치) |
 | 개발 환경 | Windows + WSL2 (Ubuntu), VSCode, Git · GitHub |
 
@@ -62,7 +65,7 @@
 
 ```mermaid
 flowchart LR
-    U["브라우저<br/>HTML · JS (api.js)"] -->|"JWT Bearer<br/>:8000"| D["Django · DRF<br/>accounts · inspections · dashboard"]
+    U["브라우저<br/>HTML · JS (api.js)"] -->|"JWT Bearer<br/>:8000"| D["Django · DRF<br/>accounts · inspections · dashboard · safety"]
     D -->|"작업 등록<br/>job_id"| R[("Redis<br/>작업 대기열 (:6379)")]
     R -->|"작업 꺼냄"| W["Celery Worker<br/>inspection_run_task"]
     W -->|"ai_gateway<br/>POST /predict"| A["FastAPI · AI 서버<br/>YOLO11 (:8001)"]
@@ -70,6 +73,11 @@ flowchart LR
     D -->|"ORM"| DB[("PostgreSQL<br/>운영 테이블 · 원본 · 마트")]
     W -->|"ORM 결과 저장"| DB
     D -->|"이미지 파일"| M["media/uploads/"]
+    P["Prometheus<br/>(:9090)"] -->|"5초마다 /metrics 수집"| D
+    P --> W
+    P --> A
+    G["Grafana<br/>(:3000)"] -->|"조회"| P
+    G -->|"알림"| X["Discord"]
 ```
 
 - Django(웹 요청은 Django, 검사 실행은 같은 코드를 쓰는 Celery Worker)만 DB 에 저장하고 판정(OK / NG)을 내립니다. FastAPI 는 추론만 합니다.
@@ -84,6 +92,7 @@ flowchart LR
 kimchi-vision/
 ├── README.md
 ├── compose.yaml                  Docker 5개 서비스 구성 (django · worker · fastapi · postgres · redis)
+├── compose.override.yaml         모니터링 2개 추가 (prometheus · grafana, 자동으로 합쳐짐)
 ├── .env.example                  Docker 실행용 환경변수 양식 (복사해서 .env, Git 제외)
 ├── docs/                         설계 · 결과 문서 (아래 7장)
 │   ├── 01_기능정의서.md
@@ -102,6 +111,8 @@ kimchi-vision/
 ├── deploy/                       Kubernetes(Minikube) 배포
 │   ├── k8s/                      YAML 12개 (00-namespace ~ 11-hpa) · README.md (준비 · 적용 순서)
 │   └── start_k8s.sh              클러스터 시작 · 포트포워딩 4개 한 번에
+├── monitoring/                   prometheus.yml (수집 대상) · grafana/ (대시보드 JSON 2개)
+├── scripts/                      모니터링 실험 S1 ~ S4 스크립트
 ├── backend/                      Django 웹 서버 (:8000)
 │   ├── Dockerfile · .dockerignore  Backend 이미지 (django · worker 같이 씀)
 │   ├── config/                   settings.py · urls.py · celery.py (Celery 앱)
@@ -109,8 +120,9 @@ kimchi-vision/
 │   ├── inspections/              검사 화면 · 검사 API · 검사 기록 (services.py 에 검사 흐름, tasks.py 에 Celery 작업)
 │   ├── ai_gateway/               FastAPI 호출 통로
 │   ├── dashboard/                원본 · 마트 · 관리자 통계
-│   ├── templates/                base.html · inspections/main.html
-│   └── static/                   css/style.css · js/api.js · auth.js · main.js
+│   ├── safety/                   작업자 쓰러짐 판정 · 라인 정지 · 재가동 (S4)
+│   ├── templates/                base.html · inspections/main.html · history.html · dashboard/dashboard.html
+│   └── static/                   css/style.css · js/api.js · auth.js · main.js · history.js · dashboard.js
 ├── ai_service/                   FastAPI AI 서버 (:8001)
 │   ├── Dockerfile · .dockerignore  AI 이미지
 │   └── app/                      main.py · model.py · config.py
@@ -126,13 +138,14 @@ kimchi-vision/
 
 | 구분 | 지금까지 결과 | 자세히 |
 | --- | --- | --- |
-| 웹 · API 검증 | 자동 테스트 84개 통과 (AI 서버 · Redis 없이, PostgreSQL, 2026-12-15) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
-| AI 서빙 | 실제 모델(exp001) 추론 연결, AI 서버 장애 시 503 안내 + 검사 실패(`FAILED`) 기록 | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
-| Docker 실행 | 코드 한 줄(`AI_SERVER_URL`)만 고치고 5개 컨테이너로 실행, 기존 DB 복원(24 = 24건) · 실제 검사 · 자동 테스트 84개 · 컨테이너 다시 만들어도 데이터 유지 (V-DOCKER-01 ~ 12) | [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md) |
+| 웹 · API 검증 | 자동 테스트 136개 통과 (AI 서버 · Redis 없이, PostgreSQL, 2026-12-23) | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
+| AI 서빙 | 실제 모델 추론 연결 (2026-12-08 exp001 → 지금은 `bundle02_B`), AI 서버 장애 시 503 안내 + 검사 실패(`FAILED`) 기록 | [05 실행검증및연결도 2장](docs/05_실행검증및연결도/02_실제실행검증.md) |
+| Docker 실행 | 코드 한 줄(`AI_SERVER_URL`)만 고치고 5개 컨테이너로 실행, 기존 DB 복원(24 = 24건) · 실제 검사 · 자동 테스트 (당시 84개) · 컨테이너 다시 만들어도 데이터 유지 (V-DOCKER-01 ~ 12) | [05 실행검증및연결도 4장](docs/05_실행검증및연결도/04_Docker실행검증.md) |
 | 작업자 쓰러짐 (S4) | 관절 좌표만 받아 규칙으로 쓰러짐 판정 → 약 0.8초 안에 라인 정지 · 검사 접수 409 · Discord 알림, 관리자 재가동까지 멈춘 시간 지표 (V-SAFETY-01 ~ 12) | [05 실행검증및연결도 5장](docs/05_실행검증및연결도/05_S4작업자쓰러짐검증.md) |
 | 비동기 처리 | 버튼 → 첫 응답 **2166 ms → 28 ms** (접수만 하고 응답). 전체 완료 시간은 약 2.1초로 같음 (AI 추론 시간은 그대로). Worker · Redis · FastAPI 가 멈춰도 실패 기록 · 안내 (V-ASYNC-01 ~ 08) | [05 실행검증및연결도 3장](docs/05_실행검증및연결도/03_Redis_Celery비동기검증.md) |
 | AI 모델 성능 | 작성 예정 (Precision · Recall · mAP · 미탐률 · 추론 시간) | [07 AI실험및성능개선보고서](docs/07_AI실험및성능개선보고서.md) |
 | 시스템 모니터링 · 최적화 | 병목은 AI 추론 (약 2초 · 한 번에 1건): 1장 2.1초 → 1초 간격 30장이면 평균 약 13초. Worker 2 → 8 은 같은 조건 재측정에서 개선 없음. Grafana → Discord 알림 3개: 완료시간 5초 초과 · AI 서버 꺼짐 · 실패율 20% 초과 (AI 서버를 멈추면 6초 · 9초 만에 Firing, Resolved 까지 확인) | [08 시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) |
+| Kubernetes 배포 · 확장 | Minikube 에 7개 서비스 배포. Worker · AI Pod 를 1 → 2개로 늘리면 수집 대상이 5 → 7개로 자동으로 늘고 검사 4건 모두 성공. AI Pod 만 2개로 늘리면 30장 평균 완료시간 **43.4초 → 26.6초** (38.7% 감소, 같은 PC 1회 측정). Pod 를 지워도 새 Pod 가 떠서 다시 검사됨 | [10 서비스배포및운영보고서 5장](docs/10_서비스배포및운영보고서.md) |
 
 ---
 
@@ -140,8 +153,9 @@ kimchi-vision/
 
 | 팀원 | 담당 | 직접 구현한 내용 · 문제 해결 |
 | --- | --- | --- |
-| 심준형 | 관리자 대시보드(`dashboard` 앱, S1 ~ S3 · `/dashboard/`), 검사 이력 목록 API(I2) | 작성 예정 |
-| 김하민 | 검사 이력(`inspections` I3 ~ I5 · `/history/`) | 작성 예정 |
+| 심준형 | 관리자 대시보드(`dashboard` 앱, S1 ~ S3 · `/dashboard/`), 검사 이력 목록 API(I2), 작업자 쓰러짐 S4(`safety` 앱), Kubernetes 배포(`deploy/`) | 작성 예정 |
+| 김하민 | 검사 이력(`inspections` I3 ~ I5 · `/history/`), Kubernetes 자동 확장(HPA) 실험 | 작성 예정 |
+| 박건 | 모니터링(지표 · Grafana 대시보드 · Discord 알림 · 실험 S1 ~ S3), AI 추론 잠금 · 판정 Django 이동, Kubernetes 알림 실험 | 작성 예정 |
 
 ---
 
@@ -250,18 +264,18 @@ docker compose up -d
 ### 준비
 
 - Python 3.12 이상, [uv](https://docs.astral.sh/uv/), PostgreSQL 18 (WSL Ubuntu 기준 아래 "DB 준비"), Redis (아래 "Redis 준비")
-- 모델 가중치 `final_best.pt` 를 아래 위치에 넣기 (`.pt` 는 NDA 라 Git 에 없음)
+- 모델 가중치 `bundle02_B_best.pt` 를 아래 위치에 넣기 (Docker 와 같은 파일) (`.pt` 는 NDA 라 Git 에 없음)
 
 ```
-AI/detection-model/models/final/final_best.pt
+AI/detection-model/models/bundle/bundle02_B_best.pt
 ```
 
 | 모델 항목 | 내용 |
 | --- | --- |
-| 모델 | 교과 8 Final Model = exp001 (YOLO11, imgsz 1280 · conf 0.25) |
-| 받는 곳 | 팀원에게 직접 받기 (교과 8 `models/final/final_best.pt`, 약 5.3MB) |
-| 맞는 파일인지 확인 | `sha256sum final_best.pt` → `029c0e92e59467fb…` 로 시작 |
-| 다른 위치에 둘 때 | 환경변수 `AI_MODEL_PATH` 로 경로 지정 (옛 이름 `MODEL_PATH` 도 읽음) |
+| 모델 | `kimchi-yolo11-bundle02_B` (YOLO11, 사진을 1280 창으로 나눠 추론 · conf 0.25) |
+| 받는 곳 | 팀원에게 직접 받기 |
+| 맞는 파일인지 확인 | AI 서버를 켠 뒤 http://127.0.0.1:8001/health 의 `model_file` 이 `bundle02_B_best.pt` |
+| 다른 위치에 둘 때 | 환경변수 `AI_MODEL_PATH` 로 경로 지정 (옛 이름 `MODEL_PATH` 도 읽음). 다른 모델로 바꾸면 `AI_MODEL_KEY` 도 AI 서버 · Django 양쪽에 같은 값으로 |
 | 모델 없이 테스트할 때 | `backend/.env` 에 `AI_USE_MOCK=true` → AI 서버 없이 가짜 결과(insect 1개)로 검사 흐름 확인. 테스트 · CI 전용, 실제 운영에서는 `false` |
 | AI 서버 환경 | Python 3.12 · ultralytics 8.4.225 · torch 2.15.0 (CPU) · fastapi 0.165.0 (`ai_service/uv.lock` 고정) |
 

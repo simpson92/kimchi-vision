@@ -125,7 +125,7 @@
     "confidence": 0.91,
     "rule_version": "v1",
     "recorded_at": "2026-12-04T11:02:32+09:00",
-    "ai_model": {"name": "kimchi-yolo11", "version": "exp001"},
+    "ai_model": {"name": "kimchi-yolo11", "version": "bundle02_B"},
     "device": "web-upload",
     "detections": [
       {"class_id": 3, "class_name": "insect", "confidence": 0.91, "bbox": [120.0, 80.0, 180.0, 140.0]},

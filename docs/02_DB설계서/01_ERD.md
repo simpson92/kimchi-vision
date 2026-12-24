@@ -16,7 +16,7 @@
 | 항목 | 내용 |
 | --- | --- |
 | 원본 | [Lucidchart ERD](https://lucid.app/lucidchart/d7021a7f-08ac-4d83-834f-14f465c291a7/edit) |
-| 구현 | `DRF/accounts/models.py` (User), `DRF/inspections/models.py` (검사 5개), `DRF/dashboard/models.py` (원본 · 마트), `backend/safety/models.py` (라인 상태 · 쓰러짐 기록, 12회차 S4) |
+| 구현 | `backend/accounts/models.py` (User), `backend/inspections/models.py` (검사 5개), `backend/dashboard/models.py` (원본 · 마트), `backend/safety/models.py` (라인 상태 · 쓰러짐 기록, 12회차 S4) |
 
 | 테이블 | Django 앱 | DB 테이블명 | 한 줄의 의미 (Grain) |
 | --- | --- | --- | --- |

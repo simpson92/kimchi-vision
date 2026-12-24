@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 구현 | `DRF/accounts`, `DRF/inspections`, `DRF/dashboard`, `backend/safety` 의 `urls.py` · `views.py` |
+| 구현 | `backend/accounts`, `backend/inspections`, `backend/dashboard`, `backend/safety` 의 `urls.py` · `views.py` |
 
 | API ID | 기능 | Method | URL | 권한 | 상태 | 기능 ID | 화면 ID |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@
 | 화면 ID | 화면 | Method | URL | 권한 | 상태 | 기능 ID |
 | --- | --- | --- | --- | --- | --- | --- |
 | SCR-01 | 검사 화면 | GET | `/` | 누구나 | ✅ 있음 | F-01&nbsp;회원가입<br>F-02&nbsp;로그인&nbsp;/&nbsp;로그아웃<br>F-03&nbsp;로그인&nbsp;상태&nbsp;확인<br>F-04&nbsp;파일&nbsp;불러오기<br>F-05&nbsp;AI&nbsp;추론<br>F-06&nbsp;AI&nbsp;서버&nbsp;장애&nbsp;처리<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시 |
-| SCR-02 | 내 검사 이력 | GET | `/history/` | 로그인 (아니면 `/` 로 이동) | 📋 새로 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시<br>F-18&nbsp;검사&nbsp;기록&nbsp;삭제 |
+| SCR-02 | 내 검사 이력 | GET | `/history/` | 로그인 (아니면 `/` 로 이동) | ✅ 있음 | F-09&nbsp;과거&nbsp;검사&nbsp;기록&nbsp;조회<br>F-10&nbsp;검출&nbsp;박스&nbsp;표시<br>F-18&nbsp;검사&nbsp;기록&nbsp;삭제 |
 | SCR-03 | 대시보드 | GET | `/dashboard/` | 관리자 (아니면 `/` 로 이동) | ✅ 있음 | F-13&nbsp;일별&nbsp;검사&nbsp;현황<br>F-14&nbsp;불량&nbsp;판정률&nbsp;·&nbsp;실패율<br>F-15&nbsp;이물&nbsp;종류&nbsp;·&nbsp;장치&nbsp;·&nbsp;모델별&nbsp;통계<br>F-19&nbsp;전체&nbsp;검사&nbsp;이력 |
 | SCR-04 | 관리자 화면 | GET | `/admin/` | 관리자 | ✅ 있음 | F-11&nbsp;장치&nbsp;관리<br>F-12&nbsp;AI&nbsp;모델&nbsp;관리 |
 
@@ -57,7 +57,7 @@
 | I1 라인 정지 확인 | `inspections/views.py` 의 `job_list_create_api` 맨 앞 (`safety/services.py` 의 `line_intake_blocked`) |
 | `/health/` | `config/views.py` 의 `health_api` · `config/urls.py` |
 | 공개 `/media/` 제거 | `config/urls.py` (`static(MEDIA_URL…)` 삭제) |
-| AI-01 · AI-02 | `AI/app/main.py` (`health_api` · `predict_api`) · `model.py` (`ai_model_get` · `ai_model_predict`) · `config.py`, 호출은 `DRF/ai_gateway/services.py` 의 `ai_server_predict` |
+| AI-01 · AI-02 | `ai_service/app/main.py` (`health_api` · `predict_api`) · `model.py` (`ai_model_get` · `ai_model_predict`) · `config.py`, 호출은 `backend/ai_gateway/services.py` 의 `ai_server_predict` |
 | 테스트 | 각 앱 `tests.py` — 권한(본인 · 남 · 관리자 · 비로그인) × API 별 상태 코드 |
 
 | 남은 일 | 위치 |
