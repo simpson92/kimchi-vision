@@ -10,6 +10,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const resultBox = document.getElementById("resultBox");
 
     let isLoggedIn = false;
+    let isInferring = false;   // 검사 중이면 true → 사진 바꾸기 · 다시 누르기를 막음
 
     // 0~1 값을 % 로 표시
     function formatPercent(value) {
@@ -19,12 +20,16 @@ document.addEventListener("DOMContentLoaded", function () {
     // ------------------------------
     // M2 버튼 켜고 끄기
     // - 로그인 했고, 이미지를 불러왔을 때만 사용 가능
+    // - 검사 중에는 M5 파일 불러오기도 같이 끔 → 앞 사진의 결과가 새 사진 밑에 뜨지 않게
     // ------------------------------
     function updateInferBtn() {
         const hasImage = imageInput.files.length > 0;
-        inferBtn.disabled = !(isLoggedIn && hasImage);
+        inferBtn.disabled = isInferring || !(isLoggedIn && hasImage);
+        fileBtn.disabled = isInferring;
 
-        if (!isLoggedIn) {
+        if (isInferring) {
+            inferHintText.textContent = "검사가 끝나면 다른 이미지를 고를 수 있습니다.";
+        } else if (!isLoggedIn) {
             inferHintText.textContent = "로그인 후 AI 추론을 사용할 수 있습니다.";
         } else if (!hasImage) {
             inferHintText.textContent = "파일 불러오기로 이미지를 먼저 선택해주세요.";
@@ -186,7 +191,8 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        inferBtn.disabled = true;
+        isInferring = true;
+        updateInferBtn();
         inferBtn.textContent = "검사 중...";
         renderMessage("검사 요청을 보내는 중입니다...");
 
@@ -227,6 +233,7 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error("AI 추론 실패:", error.response?.data || error);
             renderMessage("추론 실패: " + getErrorMessage(error), "error-text");
         } finally {
+            isInferring = false;
             inferBtn.textContent = "AI 추론";
             updateInferBtn();
         }

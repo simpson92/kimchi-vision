@@ -8,7 +8,7 @@
 
 | 이미지 | 쓰는 파일 | 만드는 방법 |
 | --- | --- | --- |
-| `kimchi-backend:1.1` | 06-migrate · 07-django · 08-worker | `docker compose build django` 로 만든 이미지 그대로 |
+| `kimchi-backend:1.2` | 06-migrate · 07-django · 08-worker | `docker compose build django` 로 만든 이미지 그대로 |
 | `kimchi-ai:k8s` | 05-fastapi | Docker Compose 로 **지금 실행 중인 fastapi 컨테이너의 이미지**에 이름표를 하나 더 붙임 (아래 명령) |
 
 `kimchi-ai:k8s` 를 따로 붙이는 이유: `kimchi-ai:1.0` 이름표는 다시 빌드하면 새 이미지로 옮겨 가므로, 실제로 검증한 이미지를 고정해서 쓰기 위함입니다.
@@ -30,7 +30,7 @@ minikube start -p kimchi-k8s --driver=docker --container-runtime=containerd --cp
 3. 이미지 넣기
 
 ```
-minikube -p kimchi-k8s image load kimchi-backend:1.1
+minikube -p kimchi-k8s image load kimchi-backend:1.2
 ```
 ```
 minikube -p kimchi-k8s image load kimchi-ai:k8s
@@ -158,7 +158,7 @@ Django Pod 가 바뀌므로 포트포워딩을 다시 켭니다.
 
 ## Backend 이미지를 새 버전으로 바꿀 때
 
-`compose.yaml` 과 `06` · `07` · `08` 의 이미지 버전을 같이 올린 뒤(예: `1.1` → `1.2`) 아래 순서로 합니다. 끝난 `migrate` Job 은 이미지를 바꿀 수 없어서 먼저 지웁니다(DB 데이터는 안 지워짐).
+`compose.yaml` 과 `06` · `07` · `08` 의 이미지 버전을 같이 올린 뒤(예: `1.2` → `1.3`) 아래 순서로 합니다. 끝난 `migrate` Job 은 이미지를 바꿀 수 없어서 먼저 지웁니다(DB 데이터는 안 지워짐).
 
 ```
 docker compose build django

@@ -79,6 +79,21 @@ class FallRulesTests(SimpleTestCase):
         self.assertIsNone(FallJudge().add(0, person))
         self.assertIsNone(FallJudge().add(0, None))
 
+    def test_새_영상이_시작되면_앞_영상의_엉덩이_높이를_잊음(self):
+        """앞 영상에서 멀리 서 있던 사람 → 새 영상에서 쪼그려 앉은 사람 (C 만 맞음) 은 쓰러짐이 아님"""
+        crouching = person_standing(hip_y=0.7)
+        crouching["box"] = [0.2, 0.5, 0.8, 0.9]      # 가로가 김
+        first = [{"t": i / FPS, "person": person_standing(hip_y=0.35)} for i in range(30)]
+        second = [{"t": i / FPS, "person": crouching} for i in range(15)]
+        self.assertIsNone(self.judge_run(first + second))
+
+    def test_앞_영상이_쓰러지는_중에_끝나도_새_영상의_쓰러짐을_찾음(self):
+        first = frames_fall(stand_sec=5, lie_sec=0.3)     # 0.5초가 되기 전에 끝남
+        second = [{"t": i / FPS, "person": person_lying()} for i in range(10)]
+        fall_at = self.judge_run(first + second)
+        self.assertIsNotNone(fall_at)
+        self.assertAlmostEqual(fall_at["t"], 0.5, places=5)
+
 
 class SafetyApiTestBase(APITestCase):
     def setUp(self):

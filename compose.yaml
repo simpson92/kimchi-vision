@@ -5,7 +5,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: kimchi-backend:1.1
+    image: kimchi-backend:1.2
     # 프로세스는 1개만 (--workers 1) : 쓰러짐 판정(FallJudge)과 지표를 메모리에 두어서 여러 개면 값이 나뉨
     command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --threads 4 --access-logfile - --error-logfile -
     ports:
@@ -34,7 +34,7 @@ services:
         condition: service_healthy
 
   worker:
-    image: kimchi-backend:1.1
+    image: kimchi-backend:1.2
     # 동시에 2개까지 : AI 추론은 predict_lock 으로 1건씩이라 더 늘려도 빨라지지 않음 (나머지는 Redis 에서 대기)
     # S1 실험 때만 .env 의 WORKER_CONCURRENCY 로 바꿈 (2 → 8)
     command: celery -A config worker -l info --concurrency ${WORKER_CONCURRENCY:-2}
