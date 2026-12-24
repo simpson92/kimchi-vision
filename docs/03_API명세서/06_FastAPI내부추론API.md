@@ -6,23 +6,23 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 서버 | `AI/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음). Docker 실행 때는 `fastapi` 컨테이너 `http://fastapi:8001` (PC 에는 `127.0.0.1:8001` 로만 엶, 11회차). 주소 · 입출력은 같음 |
-| 호출 주체 | `DRF/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL`(환경변수, 기본 `http://127.0.0.1:8001`, Docker `http://fastapi:8001`) · `AI_SERVER_TIMEOUT`(15초). 10회차부터 Django 웹 요청이 아니라 **Celery Worker** 가 부름 (`DRF/config/settings.py`) |
+| 서버 | `ai_service/app` (FastAPI · Uvicorn), `http://127.0.0.1:8001` (127.0.0.1 에만 열어 외부 접속 없음). Docker 실행 때는 `fastapi` 컨테이너 `http://fastapi:8001` (PC 에는 `127.0.0.1:8001` 로만 엶, 11회차). 주소 · 입출력은 같음 |
+| 호출 주체 | `backend/ai_gateway/services.py` 의 `ai_server_predict()` → 설정 `AI_SERVER_URL`(환경변수, 기본 `http://127.0.0.1:8001`, Docker `http://fastapi:8001`) · `AI_SERVER_TIMEOUT`(15초). 10회차부터 Django 웹 요청이 아니라 **Celery Worker** 가 부름 (`backend/config/settings.py`) |
 | 기능 ID | F-04&nbsp;~&nbsp;F-08&nbsp;AI&nbsp;검사&nbsp;(파일&nbsp;불러오기&nbsp;~&nbsp;원본&nbsp;이미지&nbsp;보관) |
 | API ID | I1&nbsp;검사&nbsp;접수 (`POST /inspections/api/jobs/`) |
 | 인증 | 없음 (로컬 내부 호출로 제한. 사용자 인증 · 권한은 Django 가 I1 에서 확인) |
 | 하는 일 | 모델 로딩 · 이미지 검증 · YOLO 추론 · 검출 결과 반환 |
 | 하지 않는 일 | DB 저장 · 회원 · JWT · 화면 · 최종 업무 판정(OK/NG 는 Django `inspection_decide()`) |
 
-## 모델 · 추론 설정 (교과 8 Final Model 그대로)
+## 모델 · 추론 설정
 
 | 항목 | 값 | 위치 |
 | --- | --- | --- |
-| 모델 파일 | `kimchi/detection-model/models/final/final_best.pt` (sha256 `029c0e92e594…`, exp001, Git 제외) | `AI/app/config.py` `MODEL_PATH` (환경변수 `MODEL_PATH` 로 바꿀 수 있음) |
-| 모델 이름 · 버전 | `kimchi-yolo11` · `exp001` | `MODEL_BASE_NAME` · `MODEL_VERSION` |
-| 입력 크기 | `imgsz = 1280` (exp001 학습 · 평가 값) | `IMGSZ` |
-| 신뢰도 기준 | `conf = 0.25` (팀 평가 기준) | `CONF` |
-| 로딩 시점 | 서버 시작 때 1번 (`lifespan` → `ai_model_get()`, `lru_cache`) | `AI/app/main.py` · `model.py` |
+| 모델 파일 | `AI/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외) | `ai_service/app/config.py` `MODEL_PATH` (환경변수 `AI_MODEL_PATH`, 옛 이름 `MODEL_PATH` 도 읽음) |
+| 모델 이름 · 버전 | `kimchi-yolo11` · `bundle02_B` | `MODEL_BASE_NAME` · `MODEL_VERSION` (환경변수 `AI_MODEL_KEY`, Django 와 값이 같아야 함) |
+| 입력 크기 | `imgsz = 1280` (사진을 줄이지 않고 1280 창으로 나눠 추론한 뒤 겹친 박스를 합침) | `IMGSZ` (환경변수 `AI_MODEL_IMGSZ`) |
+| 신뢰도 기준 | `conf = 0.25` (팀 평가 기준) | `CONF` (환경변수 `AI_MODEL_CONF`) |
+| 로딩 시점 | 서버 시작 때 1번 (`lifespan` → `ai_model_get()`, `lru_cache`) | `ai_service/app/main.py` · `model.py` |
 | 클래스 | 0 `leaf_paper` · 1 `plastic_stone_metal` · 2 `branch` · 3 `insect` · 4 `rubber_glove_unused`(미사용) · 5 `disease_browning` · 6 `green_onion_pepper` | 모델의 `names` (교과 8 `configs/dataset.yaml`) |
 
 confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Django 의 업무 판정(규칙 v1: 이물 1개 이상이면 NG)입니다. 둘을 같은 뜻으로 쓰지 않습니다.
@@ -33,7 +33,7 @@ confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Djang
 
 ```json
 // 200
-{"status": "ok", "model_name": "kimchi-yolo11-exp001", "model_file": "final_best.pt"}
+{"status": "ok", "model_name": "kimchi-yolo11-bundle02_B", "model_file": "bundle02_B_best.pt"}
 ```
 
 - 모델 파일이 없으면 서버가 시작되지 않습니다(`FileNotFoundError`). 그래서 `/health` 200 = 서버 켜짐 + 모델 로딩 완료입니다.
@@ -46,13 +46,11 @@ confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Djang
 // 200 (이물 있음)
 {
   "file_name": "image.jpg", "width": 4848, "height": 2704,
-  "is_defect": true,
   "detections": [
     {"class_id": 2, "label": "branch", "confidence": 0.9632, "bbox": [1851.0, 1309.9, 2051.0, 1666.1]}
   ],
-  "confidence": 0.9632,
-  "model_name": "kimchi-yolo11-exp001",
-  "model": {"name": "kimchi-yolo11", "version": "exp001", "weights_path": "kimchi/detection-model/models/final/final_best.pt", "imgsz": 1280, "conf_threshold": 0.25},
+  "model_name": "kimchi-yolo11-bundle02_B",
+  "model": {"name": "kimchi-yolo11", "version": "bundle02_B", "weights_path": "AI/detection-model/models/bundle/bundle02_B_best.pt", "imgsz": 1280, "conf_threshold": 0.25},
   "inference_ms": 969.25
 }
 ```
@@ -63,13 +61,18 @@ confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Djang
 | `detections[].label` | 모델 `names[class_id]` | `DetectionResult.class_name` |
 | `detections[].confidence` | YOLO `boxes.conf` (0 ~ 1, 소수 넷째 자리) | `DetectionResult.confidence` |
 | `detections[].bbox` | YOLO `boxes.xyxy`, **원본 이미지 기준 픽셀** `[x1, y1, x2, y2]` | `DetectionResult.x1 · y1 · x2 · y2` |
-| `is_defect` | 이물 클래스 검출이 1개 이상 (`NOT_DEFECT_CLASSES` 제외, 지금은 비어 있음) | `inspection_decide()` → `InferenceEvent.decision` |
-| `confidence` | 이물 중 가장 높은 확신도, 없으면 0.0 | `InferenceEvent.confidence` (없으면 NULL) |
 | `model` | 실제로 쓴 모델 정보 | `AIModel` (name + version 으로 자동 등록) |
 | `inference_ms` | 추론 시간 | I1 응답 · 화면 표시 |
 | `file_name` · `width` · `height` | 받은 파일 기준 | 쓰지 않음 (Django 가 원본 기준으로 채움) |
 
-- **검출 없음**은 정상 응답입니다: `200`, `detections: []`, `is_defect: false`, `confidence: 0`. Django 는 OK 로 판정합니다.
+FastAPI 응답에는 OK / NG 값이 없습니다. Django 의 `ai_server_predict()` 가 응답을 검증한 뒤 아래 두 값을 계산해 붙입니다.
+
+| Django 가 붙이는 값 | 계산 | Django 저장 위치 |
+| --- | --- | --- |
+| `is_defect` | 이물 클래스 검출이 1개 이상 (`backend/config/settings.py` 의 `NOT_DEFECT_CLASSES` 제외, 지금은 비어 있음) | `inspection_decide()` → `InferenceEvent.decision` |
+| `confidence` | 이물 중 가장 높은 확신도, 없으면 0.0 | `InferenceEvent.confidence` (없으면 NULL) |
+
+- **검출 없음**은 정상 응답입니다: `200`, `detections: []`. Django 는 `is_defect: false` 로 계산해 OK 로 판정합니다.
 
 | 상태 코드 | 경우 | 응답 |
 | --- | --- | --- |

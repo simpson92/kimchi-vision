@@ -60,7 +60,7 @@ KPI ID 는 이 표에 생긴 순서대로 붙이고, 다른 문서에서는 `KPI
 
 ## 주의
 
-- **OK 비율이 높다고 AI 모델이 정확한 것은 아닙니다.** 모델 정확도(Precision · Recall · mAP)는 정답 라벨과 비교해야 알 수 있고, 이는 `kimchi/detection-model/reports/` 의 평가 결과로 따로 관리합니다.
+- **OK 비율이 높다고 AI 모델이 정확한 것은 아닙니다.** 모델 정확도(Precision · Recall · mAP)는 정답 라벨과 비교해야 알 수 있고, 이는 `AI/detection-model/reports/` 의 평가 결과로 따로 관리합니다.
 - 알려진 약점: 병해 · 갈변(disease_browning)은 Final Model에서도 검출이 약합니다. 이물 종류별 통계를 볼 때 함께 표시하는 것이 좋습니다.
 - 모델을 바꾸면(`MODEL_VERSION`) 결과마다 새 버전이 기록되므로, 모델별 불량률로 바꾸기 전후를 비교할 수 있습니다.
 
