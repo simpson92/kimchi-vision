@@ -12,3 +12,7 @@ media/
 staticfiles/
 # Lakehouse generated data
 **/lakehouse/
+# 14회차 CI/CD : AWS 개인 키 · Docker 이미지 압축 파일 (커밋 금지)
+*.pem
+*.tar
+*.tar.gz
