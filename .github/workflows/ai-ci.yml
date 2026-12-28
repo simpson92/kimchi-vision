@@ -5,6 +5,7 @@ name: FastAPI CI
 on:
   push:
     branches: [main]
+    # 아래 파일이 바뀐 커밋이 main 에 들어올 때만 실행 (PR 머지 포함)
     paths:
       - 'ai_service/**'
       - 'ci/**'
@@ -16,6 +17,7 @@ on:
       - 'ai_service/**'
       - 'ci/**'
       - '.github/workflows/ai-ci.yml'
+  # Actions 화면의 "Run workflow" 버튼으로 직접 실행 (Artifact 가 만료됐을 때 등)
   workflow_dispatch:
 
 # 저장소 코드는 읽기만
@@ -54,7 +56,6 @@ jobs:
             "$IMAGE:$TAG"
 
       - name: AI 추론 자동 테스트
-        if: github.event_name != 'pull_request'
         run: python3 ci/probe.py 28001
 
       - name: 실패 시 서버 로그 출력
@@ -62,6 +63,7 @@ jobs:
         run: docker logs --tail 100 vision14-test || true
 
       - name: 검증된 이미지 압축
+        if: github.event_name != 'pull_request'
         run: |
           mkdir -p dist
           docker save "$IMAGE:$TAG" | gzip > dist/image.tar.gz
