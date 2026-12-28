@@ -1,10 +1,12 @@
+import ast
+import os
 import threading
 import time
 from functools import lru_cache
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
+import onnxruntime as ort
 
 from .config import (
     CONF,
@@ -30,10 +32,21 @@ def ai_model_get():
     - 처음 한 번만 파일에서 읽고, 이후에는 메모리에 있는 모델을 그대로 사용
     - 요청마다 모델을 다시 읽으면 매우 느려집니다.
     """
+    if MODEL_PATH.suffix != ".onnx":
+        raise ValueError(f"ONNX 모델만 쓸 수 있습니다: {MODEL_PATH} (변환 : scripts/export_onnx.py)")
     if not MODEL_PATH.exists():
         raise FileNotFoundError(f"모델 파일이 없습니다: {MODEL_PATH}")
 
-    return YOLO(str(MODEL_PATH))
+    # CPU 스레드 수 : ONNX Runtime 은 OMP_NUM_THREADS 를 스스로 읽지 않아서 직접 넘김 (0 = 알아서)
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = int(os.getenv("OMP_NUM_THREADS", "0"))
+    return ort.InferenceSession(str(MODEL_PATH), options, providers=["CPUExecutionProvider"])
+
+
+@lru_cache(maxsize=1)
+def class_names_get():
+    """[클래스 이름] 변환할 때 ONNX 파일 안에 같이 저장된 {번호: 이름}"""
+    return ast.literal_eval(ai_model_get().get_modelmeta().custom_metadata_map["names"])
 
 
 @lru_cache(maxsize=1)
@@ -42,6 +55,50 @@ def roi_cfg_get():
     if not ROI_CFG_PATH.exists():
         raise FileNotFoundError(f"ROI 설정 파일이 없습니다: {ROI_CFG_PATH}")
     return load_cfg(ROI_CFG_PATH)
+
+
+def tile_predict(crop):
+    """
+    [창 1개 추론] ultralytics 의 predict 와 같은 순서 · 같은 값 (전처리 → 추론 → 겹친 박스 제거)
+    입력 : 창 이미지 (BGR)
+    출력 : [(class_id, 점수, (x1, y1, x2, y2))]  좌표는 창 기준 픽셀
+    """
+    # 1. 레터박스 : 비율을 지켜 크기를 맞추고, 32 의 배수가 되게 남는 곳을 회색(114)으로 채움
+    h, w = crop.shape[:2]
+    ratio = min(IMGSZ / h, IMGSZ / w)
+    new_w, new_h = max(round(w * ratio), 1), max(round(h * ratio), 1)
+    pad_x, pad_y = (IMGSZ - new_w) % 32 / 2, (IMGSZ - new_h) % 32 / 2
+    left, top = round(pad_x - 0.1), round(pad_y - 0.1)
+    if (new_w, new_h) != (w, h):
+        crop = cv2.resize(crop, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+    crop = cv2.copyMakeBorder(
+        crop, top, round(pad_y + 0.1), left, round(pad_x + 0.1), cv2.BORDER_CONSTANT, value=(114, 114, 114),
+    )
+
+    # 2. BGR → RGB, (높이, 너비, 색) → (1, 색, 높이, 너비), 0~255 → 0~1
+    blob = np.ascontiguousarray(crop[..., ::-1].transpose(2, 0, 1)[None], dtype=np.float32) / 255
+
+    # 3. 추론 → 박스 후보마다 [중심x, 중심y, 너비, 높이, 클래스별 점수...]
+    session = ai_model_get()
+    out = session.run(None, {session.get_inputs()[0].name: blob})[0][0].T
+    classes, scores = out[:, 4:].argmax(1), out[:, 4:].max(1)
+    ok = scores > CONF
+    boxes, classes, scores = out[ok, :4], classes[ok], scores[ok]
+    if not len(boxes):
+        return []
+
+    # 4. 같은 클래스끼리 많이 겹친 박스 제거 (IoU 0.5 초과, 창마다 최대 300개 : ultralytics 기본값)
+    boxes[:, :2] -= boxes[:, 2:] / 2            # 중심 → 왼쪽 위
+    keep = cv2.dnn.NMSBoxesBatched(boxes.tolist(), scores.tolist(), classes.tolist(), CONF, 0.5)[:300]
+
+    # 5. 레터박스 전 창 좌표로 되돌리기
+    pred = []
+    for i in keep:
+        x, y, bw, bh = boxes[i].tolist()
+        x1, x2 = np.clip([(x - left) * w / new_w, (x + bw - left) * w / new_w], 0, w).tolist()
+        y1, y2 = np.clip([(y - top) * h / new_h, (y + bh - top) * h / new_h], 0, h).tolist()
+        pred.append((int(classes[i]), float(scores[i]), (x1, y1, x2, y2)))
+    return pred
 
 
 def merge_boxes(pred, iou_thr=0.5, ios_thr=0.7):
@@ -97,7 +154,7 @@ def ai_model_predict(image):
     - bbox 는 원본 이미지 기준 픽셀 좌표
     - OK/NG 판정(is_defect · confidence)은 하지 않음 → Django ai_gateway 가 업무 규칙으로 판정
     """
-    model = ai_model_get()
+    names = class_names_get()
     cfg = roi_cfg_get()
 
     # 잠금을 얻은 뒤부터 잼 → 다른 요청을 기다린 시간은 inference_ms 에 안 들어감
@@ -115,13 +172,12 @@ def ai_model_predict(image):
         # 1~2. 김치 영역 → 김치 창 고르기
         all_tiles = make_tiles(make_mask(img, cfg), cfg)
         tiles = [t for t in all_tiles if t[5]] or all_tiles
-        crops = [img[t[1]:t[3], t[0]:t[2]] for t in tiles]
 
         # 3. 창마다 추론 → 원래 좌표로 옮기기 → 합치기
         pred = []
-        for t, r in zip(tiles, model.predict(crops, imgsz=IMGSZ, conf=CONF, verbose=False)):
-            for c, s, b in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
-                pred.append((int(c), float(s), (b[0] + t[0], b[1] + t[1], b[2] + t[0], b[3] + t[1])))
+        for t in tiles:
+            for c, s, b in tile_predict(img[t[1]:t[3], t[0]:t[2]]):
+                pred.append((c, s, (b[0] + t[0], b[1] + t[1], b[2] + t[0], b[3] + t[1])))
         merged = merge_boxes(pred)
 
         inference_ms = round((time.perf_counter() - start) * 1000, 2)
@@ -132,7 +188,7 @@ def ai_model_predict(image):
     for class_id, score, box in sorted(merged, key=lambda x: -x[1]):
         detections.append({
             "class_id": class_id,                                   # DB DetectionResult.class_id 로 저장
-            "label": model.names.get(class_id, str(class_id)),
+            "label": names.get(class_id, str(class_id)),
             "confidence": round(score, 4),
             "bbox": [round(v, 1) for v in box],
         })

@@ -205,7 +205,7 @@ AI_MOCK_MODEL_KEY = "kimchi-mock-v1"
 AI_MODEL_KEY = (
     AI_MOCK_MODEL_KEY
     if AI_USE_MOCK
-    else os.getenv("AI_MODEL_KEY", "kimchi-yolo11-bundle02_B")
+    else os.getenv("AI_MODEL_KEY", "kimchi-yolo11-bundle02_B_onnx")
 )
 
 AI_MODEL_IMGSZ = int(os.getenv("AI_MODEL_IMGSZ", "1280"))
