@@ -9,6 +9,7 @@ on:
     paths:
       - 'ai_service/**'
       - 'ci/**'
+      - 'deploy/ec2/**'
       - '.github/workflows/ai-ci.yml'
   # PR 을 올리면 머지 전에 테스트만 먼저 실행 (Artifact 는 만들지 않음)
   pull_request:
@@ -16,6 +17,7 @@ on:
     paths:
       - 'ai_service/**'
       - 'ci/**'
+      - 'deploy/ec2/**'
       - '.github/workflows/ai-ci.yml'
   # Actions 화면의 "Run workflow" 버튼으로 직접 실행 (Artifact 가 만료됐을 때 등)
   workflow_dispatch:
