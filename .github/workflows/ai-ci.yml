@@ -9,6 +9,7 @@ on:
     paths:
       - 'ai_service/**'
       - 'ci/**'
+      - 'scripts/export_onnx.py'
       - '.github/workflows/ai-ci.yml'
   # PR 을 올리면 머지 전에 테스트만 먼저 실행 (Artifact 는 만들지 않음)
   pull_request:
@@ -16,6 +17,7 @@ on:
     paths:
       - 'ai_service/**'
       - 'ci/**'
+      - 'scripts/export_onnx.py'
       - '.github/workflows/ai-ci.yml'
   # Actions 화면의 "Run workflow" 버튼으로 직접 실행 (Artifact 가 만료됐을 때 등)
   workflow_dispatch:
@@ -37,11 +39,13 @@ jobs:
       - name: 소스코드 가져오기
         uses: actions/checkout@v4
 
-      - name: 공개 테스트 모델 내려받기 (NDA 모델 대신 yolo11n)
+      - name: 공개 테스트 모델 준비 (NDA 모델 대신 yolo11n → ONNX 변환)
         run: |
           mkdir -p ci/model
           curl -fsSL -o ci/model/yolo11n.pt \
             https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt
+          pip install uv
+          uv run scripts/export_onnx.py ci/model/yolo11n.pt --imgsz 640
           ls -lh ci/model
 
       - name: FastAPI Docker 이미지 생성
