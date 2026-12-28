@@ -51,13 +51,14 @@
 | 구분 | 기술 |
 | --- | --- |
 | 웹 서버 | Python 3.12, Django 6, Django REST Framework, SimpleJWT |
-| AI 서버 | FastAPI, Uvicorn, Ultralytics YOLO11, PyTorch |
+| AI 서버 | FastAPI, Uvicorn, ONNX Runtime (YOLO11 모델) — 2026-12-28 PyTorch 에서 전환 |
 | 화면 | Django Template, HTML · CSS · JavaScript, axios |
 | DB | PostgreSQL 18 (드라이버 psycopg 3) — 2026-12-10 SQLite 에서 전환 |
 | 비동기 처리 | Redis 8 (작업 대기열) · Celery 5.7 (Worker) — 2026-12-15 |
 | 실행 환경 (컨테이너) | Docker · Docker Compose — 5개 컨테이너(django · worker · fastapi · postgres · redis), 이미지 `kimchi-backend` · `kimchi-ai` · `postgres:18` · `redis:8` — 2026-12-15 |
 | 모니터링 · 알림 | Prometheus · Grafana, Grafana 알림 → Discord — 2026-12-18 |
 | 배포 (로컬) | Kubernetes (Minikube) — YAML 12개, 7개 서비스 — 2026-12-22 |
+| 배포 (클라우드) · CI/CD | AWS EC2 (AI 서버만) · GitHub Actions (빌드 · 추론 검사) · `watch.sh` 자동 배포 — 2026-12-28 |
 | 패키지 관리 | uv (Docker 이미지도 `uv.lock` 그대로 설치) |
 | 개발 환경 | Windows + WSL2 (Ubuntu), VSCode, Git · GitHub |
 
@@ -84,6 +85,7 @@ flowchart LR
 - 검사 버튼을 누르면 Django 는 접수만 하고 바로 202 를 돌려줍니다. 화면은 1초마다 상태(I3)를 확인합니다. ([05 실행검증및연결도 3장](docs/05_실행검증및연결도/03_Redis_Celery비동기검증.md))
 - FastAPI 는 `127.0.0.1` 로만 열어 Django 만 호출합니다.
 - Docker 로 실행하면 위 5개(Django · Worker · FastAPI · PostgreSQL · Redis)가 각각 컨테이너가 되고, 서로 서비스 이름(`postgres` · `redis` · `fastapi`)으로 부릅니다. 컨테이너 구성 · 주소 · 볼륨은 [10 서비스배포및운영보고서 1장](docs/10_서비스배포및운영보고서.md).
+- AI 서버만 AWS EC2 에서 실행할 수도 있습니다. Worker 가 SSH 터널로 사진 한 장을 보내고 결과를 JSON 으로 받습니다. ([10 서비스배포및운영보고서 2-2](docs/10_서비스배포및운영보고서.md))
 - 데이터는 원본(Bronze) → 운영 테이블(Silver) → 일별 마트(Gold) 로 쌓입니다. ([02 DB설계서 6장](docs/02_DB설계서/06_Lakehouse데이터명세.md))
 
 ### 디렉토리 구조
@@ -104,15 +106,18 @@ kimchi-vision/
 │   ├── 07_AI실험및성능개선보고서.md      (작성 예정)
 │   ├── 08_시스템모니터링및최적화보고서.md (12회차 모니터링 · 실험 · 알림)
 │   ├── 09_EdgeAI및장비연동보고서.md      (작성 예정)
-│   ├── 10_서비스배포및운영보고서.md      (Docker · Kubernetes 배포 · 확장 · 장애 복구)
+│   ├── 10_서비스배포및운영보고서.md      (Docker · EC2 · CI/CD · Kubernetes 배포 · 확장 · 장애 복구)
 │   ├── images/                   실행 및 실험 증명 자료 (ERD · 화면 · 검증 캡처)
 │   ├── reference/                개발 과정 참고 문서 (공통개발규약.md)
 │   └── daily_csv/                팀 일일 작업 기록
-├── deploy/                       Kubernetes(Minikube) 배포
+├── .github/workflows/ai-ci.yml   AI 서버 CI (이미지 빌드 · 추론 검사)
+├── ci/                           CI 용 환경변수 양식 · 추론 검사 코드 (probe.py)
+├── deploy/                       Kubernetes(Minikube) · EC2 배포
+│   ├── ec2/                      EC2 자동 배포 (watch.sh · send.sh · update.sh)
 │   ├── k8s/                      YAML 12개 (00-namespace ~ 11-hpa) · README.md (준비 · 적용 순서)
 │   └── start_k8s.sh              클러스터 시작 · 포트포워딩 4개 한 번에
 ├── monitoring/                   prometheus.yml (수집 대상) · grafana/ (대시보드 JSON 2개)
-├── scripts/                      모니터링 실험 S1 ~ S4 스크립트
+├── scripts/                      모니터링 실험 S1 ~ S4 스크립트 · ONNX 변환 · 비교
 ├── backend/                      Django 웹 서버 (:8000)
 │   ├── Dockerfile · .dockerignore  Backend 이미지 (django · worker 같이 씀)
 │   ├── config/                   settings.py · urls.py · celery.py (Celery 앱)
@@ -127,7 +132,7 @@ kimchi-vision/
 │   ├── Dockerfile · .dockerignore  AI 이미지
 │   └── app/                      main.py · model.py · config.py
 └── AI/                           이전 교과 결과 (모델 학습 · 평가 · 라벨링 도구)
-    └── detection-model/          학습 코드 · 결과 · 모델 (가중치 *.pt 는 Git 제외)
+    └── detection-model/          학습 코드 · 결과 · 모델 (가중치 *.pt · *.onnx 는 Git 제외)
 ```
 
 02 ~ 05 는 길어서 폴더 하나에 장별 파일로 나눴습니다. 폴더의 `README.md` 에 목차와 읽는 법이 있고, **장 번호 = 파일 앞 번호**입니다.
@@ -146,6 +151,7 @@ kimchi-vision/
 | AI 모델 성능 | 작성 예정 (Precision · Recall · mAP · 미탐률 · 추론 시간) | [07 AI실험및성능개선보고서](docs/07_AI실험및성능개선보고서.md) |
 | 시스템 모니터링 · 최적화 | 병목은 AI 추론 (약 2초 · 한 번에 1건): 1장 2.1초 → 1초 간격 30장이면 평균 약 13초. Worker 2 → 8 은 같은 조건 재측정에서 개선 없음. Grafana → Discord 알림 3개: 완료시간 5초 초과 · AI 서버 꺼짐 · 실패율 20% 초과 (AI 서버를 멈추면 6초 · 9초 만에 Firing, Resolved 까지 확인) | [08 시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) |
 | Kubernetes 배포 · 확장 | Minikube 에 7개 서비스 배포. Worker · AI Pod 를 1 → 2개로 늘리면 수집 대상이 5 → 7개로 자동으로 늘고 검사 4건 모두 성공. AI Pod 만 2개로 늘리면 30장 평균 완료시간 **43.4초 → 26.6초** (38.7% 감소, 같은 PC 반복 측정 36.8%). AI Pod 를 지우면 6.6초 만에 새 Pod 가 준비되고 다시 검사됨 (1회 측정). CPU 부하가 커지면 AI Pod 가 자동으로 1 → 2개, 끝나면 다시 1개 (HPA). 시나리오 S1 ~ S4 를 Kubernetes 로 연결: 검사 중 AI Pod 가 죽어도 2개면 실패 0건, 쓰러짐으로 멈춘 라인은 Django · DB Pod 가 바뀌어도 정지 유지 | [10 서비스배포및운영보고서 5장](docs/10_서비스배포및운영보고서.md) |
+| EC2 배포 · CI/CD | AI 서버를 ONNX 로 바꿔 이미지 **4.37 GB → 1.24 GB**, AWS EC2 `t3.micro`(메모리 1 GB)에서 실행. 코드를 머지하면 추론 검사를 통과한 이미지만 EC2 에 자동 배포 (2번 확인). 웹에서 보낸 실제 사진도 EC2 가 검사해 이물 5개 검출, 전체 8.8초 (1회 측정) | [10 서비스배포및운영보고서 2-2 · 3장](docs/10_서비스배포및운영보고서.md) |
 
 ---
 
@@ -153,9 +159,9 @@ kimchi-vision/
 
 | 팀원 | 담당 | 직접 구현한 내용 · 문제 해결 |
 | --- | --- | --- |
-| 심준형 | 관리자 대시보드(`dashboard` 앱, S1 ~ S3 · `/dashboard/`), 검사 이력 목록 API(I2), 작업자 쓰러짐 S4(`safety` 앱), Kubernetes 배포(`deploy/`) | 작성 예정 |
+| 심준형 | 관리자 대시보드(`dashboard` 앱, S1 ~ S3 · `/dashboard/`), 검사 이력 목록 API(I2), 작업자 쓰러짐 S4(`safety` 앱), Kubernetes 배포(`deploy/`), EC2 배포 · 자동 배포 검증 | 작성 예정 |
 | 김하민 | 검사 이력(`inspections` I3 ~ I5 · `/history/`), Kubernetes 자동 확장(HPA) 실험 | 작성 예정 |
-| 박건 | 모니터링(지표 · Grafana 대시보드 · Discord 알림 · 실험 S1 ~ S3), AI 추론 잠금 · 판정 Django 이동, Kubernetes 알림 실험 | 작성 예정 |
+| 박건 | 모니터링(지표 · Grafana 대시보드 · Discord 알림 · 실험 S1 ~ S3), AI 추론 잠금 · 판정 Django 이동, Kubernetes 알림 실험, FastAPI CI · ONNX 전환 · EC2 자동 배포 스크립트 | 작성 예정 |
 
 ---
 
@@ -433,7 +439,7 @@ uv run python manage.py test
 | --- | --- |
 | [08_시스템모니터링및최적화보고서](docs/08_시스템모니터링및최적화보고서.md) | 시스템 문제를 어떻게 발견하고 개선했는가? 지표 M01 ~ M06 · 실험 A ~ D · Worker 8 비교 · Grafana 알림 |
 | [09_EdgeAI및장비연동보고서](docs/09_EdgeAI및장비연동보고서.md) | (작성 예정) AI 서비스를 실제 장비와 어떻게 연결했는가? |
-| [10_서비스배포및운영보고서](docs/10_서비스배포및운영보고서.md) | 서비스를 어떻게 배포하고 운영했는가? 배포 아키텍처 · Docker · Kubernetes (실험 K8S-C · E · F · H · 시나리오 S1 ~ S4, 운영 기록). EC2 · CI/CD 작성 예정 |
+| [10_서비스배포및운영보고서](docs/10_서비스배포및운영보고서.md) | 서비스를 어떻게 배포하고 운영했는가? 배포 아키텍처 · Docker · EC2 · CI/CD · Kubernetes (실험 K8S-C · E · F · H · 시나리오 S1 ~ S4, 운영 기록) |
 
 **참고 문서**
 
