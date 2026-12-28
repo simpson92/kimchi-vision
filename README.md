@@ -169,7 +169,7 @@ kimchi-vision/
 
 ### Docker 로 실행
 
-준비: Docker Desktop(WSL 연동) 또는 Docker Engine + Compose v2, 모델 `AI/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외, 팀원에게 받기). 레포 루트에서 실행합니다.
+준비: Docker Desktop(WSL 연동) 또는 Docker Engine + Compose v2, 모델 `AI/detection-model/models/bundle/bundle02_B_best.onnx` (Git 제외, 팀원에게 받기). 레포 루트에서 실행합니다.
 
 1. 환경변수 파일 만들기 → `.env` 를 열어 `DJANGO_SECRET_KEY`(아래 두 번째 명령으로 만든 값) · `DB_PASSWORD` · `POSTGRES_PASSWORD` 세 개를 적기 (`GRAFANA_ADMIN_PASSWORD` 는 선택, 없으면 `admin`) (`.env` 는 Git 에 안 올라감)
 
@@ -264,20 +264,20 @@ docker compose up -d
 ### 준비
 
 - Python 3.12 이상, [uv](https://docs.astral.sh/uv/), PostgreSQL 18 (WSL Ubuntu 기준 아래 "DB 준비"), Redis (아래 "Redis 준비")
-- 모델 가중치 `bundle02_B_best.pt` 를 아래 위치에 넣기 (Docker 와 같은 파일) (`.pt` 는 NDA 라 Git 에 없음)
+- 모델 가중치 `bundle02_B_best.onnx` 를 아래 위치에 넣기 (Docker 와 같은 파일) (NDA 라 Git 에 없음 · `.pt` 만 있으면 `uv run scripts/export_onnx.py <.pt 경로>` 로 변환)
 
 ```
-AI/detection-model/models/bundle/bundle02_B_best.pt
+AI/detection-model/models/bundle/bundle02_B_best.onnx
 ```
 
 | 모델 항목 | 내용 |
 | --- | --- |
-| 모델 | `kimchi-yolo11-bundle02_B` (YOLO11, 사진을 1280 창으로 나눠 추론 · conf 0.25) |
+| 모델 | `kimchi-yolo11-bundle02_B_onnx` (YOLO11, 사진을 1280 창으로 나눠 추론 · conf 0.25) |
 | 받는 곳 | 팀원에게 직접 받기 |
-| 맞는 파일인지 확인 | AI 서버를 켠 뒤 http://127.0.0.1:8001/health 의 `model_file` 이 `bundle02_B_best.pt` |
+| 맞는 파일인지 확인 | AI 서버를 켠 뒤 http://127.0.0.1:8001/health 의 `model_file` 이 `bundle02_B_best.onnx` |
 | 다른 위치에 둘 때 | 환경변수 `AI_MODEL_PATH` 로 경로 지정 (옛 이름 `MODEL_PATH` 도 읽음). 다른 모델로 바꾸면 `AI_MODEL_KEY` 도 AI 서버 · Django 양쪽에 같은 값으로 |
 | 모델 없이 테스트할 때 | `backend/.env` 에 `AI_USE_MOCK=true` → AI 서버 없이 가짜 결과(insect 1개)로 검사 흐름 확인. 테스트 · CI 전용, 실제 운영에서는 `false` |
-| AI 서버 환경 | Python 3.12 · ultralytics 8.4.225 · torch 2.15.0 (CPU) · fastapi 0.165.0 (`ai_service/uv.lock` 고정) |
+| AI 서버 환경 | Python 3.12 · onnxruntime 1.32.0 (CPU, PyTorch 없음) · fastapi 0.165.0 (`ai_service/uv.lock` 고정) |
 
 ### DB 준비 (PostgreSQL, 처음 한 번)
 

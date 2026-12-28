@@ -8,19 +8,12 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
+    "numpy>=2.0",
+    "onnxruntime>=1.32.0",
+    "opencv-python-headless>=4.10",
+    "pillow>=11.0",
     "prometheus-client>=0.27.0",
     "python-multipart>=0.0.34",
-    "torch>=2.15.0",
-    "torchvision>=0.29.2",
-    "ultralytics>=8.4.225",
+    "pyyaml>=6.0",
     "uvicorn[standard]>=0.55.0",
 ]
-
-[tool.uv.sources]
-torch = [{ index = "pytorch-cpu" }]
-torchvision = [{ index = "pytorch-cpu" }]
-
-[[tool.uv.index]]
-name = "pytorch-cpu"
-url = "https://download.pytorch.org/whl/cpu"
-explicit = true
