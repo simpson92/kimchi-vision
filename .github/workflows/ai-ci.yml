@@ -1,5 +1,5 @@
 # FastAPI(ai_service) 만 빌드 · 실행 · 추론 검사하고, 통과한 이미지를 Artifact 로 보관한다.
-# Django · PostgreSQL · Redis 는 실행하지 않는다. EC2 배포(CD)는 아직 없다.
+# Django · PostgreSQL · Redis 는 실행하지 않는다. EC2 배포는 PC 에서 켜 둔 deploy/ec2/watch.sh 가 한다.
 name: FastAPI CI
 
 on:
@@ -9,6 +9,7 @@ on:
     paths:
       - 'ai_service/**'
       - 'ci/**'
+      - 'scripts/export_onnx.py'
       - 'deploy/ec2/**'
       - '.github/workflows/ai-ci.yml'
   # PR 을 올리면 머지 전에 테스트만 먼저 실행 (Artifact 는 만들지 않음)
@@ -17,6 +18,7 @@ on:
     paths:
       - 'ai_service/**'
       - 'ci/**'
+      - 'scripts/export_onnx.py'
       - 'deploy/ec2/**'
       - '.github/workflows/ai-ci.yml'
   # Actions 화면의 "Run workflow" 버튼으로 직접 실행 (Artifact 가 만료됐을 때 등)
@@ -72,6 +74,7 @@ jobs:
           mkdir -p dist
           docker save "$IMAGE:$TAG" | gzip > dist/image.tar.gz
           cp ci/ai.env.example dist/ai.env
+          cp ci/model/yolo11n.onnx dist/
           echo "$TAG" > dist/tag.txt
           ls -lh dist
 

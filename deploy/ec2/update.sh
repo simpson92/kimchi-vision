@@ -24,9 +24,17 @@ cd "$TAG"
 test "$(cat tag.txt)" = "$TAG"
 test -s ai.env
 test -s probe.py
-test -s "$HOME/vision14/models/yolo11n.pt"
 
-# 새 이미지 등록 (900MB 압축 → 약 4.4GB, 몇 분 걸림)
+# EC2 에만 두는 운영 설정이 있으면 CI 설정(공개 모델) 대신 사용 → 배포해도 김치 모델이 유지됨
+if [[ -s "$HOME/vision14/ai.prod.env" ]]; then
+  cp "$HOME/vision14/ai.prod.env" ai.env
+fi
+
+# 설정에 적힌 모델 파일이 있는지 확인 (AI_MODEL_PATH=/models/파일이름)
+test -f "$HOME/vision14/models/$(sed -n 's#^AI_MODEL_PATH=/models/##p' ai.env)" ||
+  { echo "ai.env 의 모델 파일이 ~/vision14/models 에 없습니다."; exit 1; }
+
+# 새 이미지 등록 (압축을 푸느라 시간이 걸림)
 sudo -n docker load -i image.tar.gz
 sudo -n docker image inspect "$IMAGE" >/dev/null
 
@@ -59,7 +67,7 @@ then
   echo "$TAG" > "$HOME/vision14/current"
   # 등록이 끝난 압축 파일 정리
   rm image.tar.gz
-  # 어떤 컨테이너도 쓰지 않는 옛 이미지 정리 (지금 · 백업 이미지는 남음, 디스크 4.4GB 씩 절약)
+  # 어떤 컨테이너도 쓰지 않는 옛 이미지 정리 (지금 · 백업 이미지는 남음, 디스크 절약)
   sudo -n docker image prune -af >/dev/null
   echo "배포 성공: $TAG"
 else

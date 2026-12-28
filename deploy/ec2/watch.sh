@@ -39,18 +39,23 @@ while sleep 30; do
   [[ "$STATUS" == "completed" ]] || continue
   # 이미 확인한 실행이면 건너뛰기
   [[ "$ID-$ATTEMPT" != "$SEEN" ]] || continue
-  SEEN="$ID-$ATTEMPT"
 
   # CI 가 실패하면 배포하지 않음
   if [[ "$CONCLUSION" != "success" ]]; then
     echo "CI 실패: 자동 배포 중단 ($ID)"
+    SEEN="$ID-$ATTEMPT"
     continue
   fi
 
   # 그 사이 main 이 더 바뀌었으면 옛 버전은 건너뛰기
-  LATEST_SHA=$(gh api "repos/$REPO/commits/main" --jq .sha)
+  # (조회가 실패하면 감시를 끄지 않고 30초 뒤 다시 시도)
+  LATEST_SHA=$(gh api "repos/$REPO/commits/main" --jq .sha) || {
+    echo "main 조회 실패: 30초 뒤 다시 시도"
+    continue
+  }
   if [[ "$SHA" != "$LATEST_SHA" ]]; then
     echo "이전 버전 배포 생략 ($SHA)"
+    SEEN="$ID-$ATTEMPT"
     continue
   fi
 
@@ -61,7 +66,14 @@ while sleep 30; do
 
   echo "CI 성공: $TAG"
   echo "Artifact 다운로드 시작"
-  gh run download "$ID" --repo "$REPO" --name "ai-$TAG" --dir "$D"
+  # 받다가 끊기면 덜 받은 폴더를 지우고 30초 뒤 다시 시도
+  gh run download "$ID" --repo "$REPO" --name "ai-$TAG" --dir "$D" || {
+    echo "Artifact 다운로드 실패: 30초 뒤 다시 시도"
+    rm -rf "${HOME:?}/vision14-releases/${TAG:?}"
+    continue
+  }
+  # 다 받은 뒤에만 "이미 본 것" 으로 기록 (배포가 실패해도 같은 버전을 반복하지 않음)
+  SEEN="$ID-$ATTEMPT"
 
   # EC2 로 보내고 교체 · 검사
   if bash deploy/ec2/send.sh "$TAG"; then
