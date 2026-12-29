@@ -11,15 +11,15 @@
 | 기능 ID | F-04&nbsp;~&nbsp;F-08&nbsp;AI&nbsp;검사&nbsp;(파일&nbsp;불러오기&nbsp;~&nbsp;원본&nbsp;이미지&nbsp;보관) |
 | API ID | I1&nbsp;검사&nbsp;접수 (`POST /inspections/api/jobs/`) |
 | 인증 | 없음 (로컬 내부 호출로 제한. 사용자 인증 · 권한은 Django 가 I1 에서 확인) |
-| 하는 일 | 모델 로딩 · 이미지 검증 · YOLO 추론 · 검출 결과 반환 |
+| 하는 일 | 모델 로딩 · 이미지 검증 · YOLO11 추론(ONNX Runtime) · 검출 결과 반환 |
 | 하지 않는 일 | DB 저장 · 회원 · JWT · 화면 · 최종 업무 판정(OK/NG 는 Django `inspection_decide()`) |
 
 ## 모델 · 추론 설정
 
 | 항목 | 값 | 위치 |
 | --- | --- | --- |
-| 모델 파일 | `AI/detection-model/models/bundle/bundle02_B_best.pt` (Git 제외) | `ai_service/app/config.py` `MODEL_PATH` (환경변수 `AI_MODEL_PATH`, 옛 이름 `MODEL_PATH` 도 읽음) |
-| 모델 이름 · 버전 | `kimchi-yolo11` · `bundle02_B` | `MODEL_BASE_NAME` · `MODEL_VERSION` (환경변수 `AI_MODEL_KEY`, Django 와 값이 같아야 함) |
+| 모델 파일 | `AI/detection-model/models/bundle/bundle02_B_best.onnx` (Git 제외, `.pt` 를 `scripts/export_onnx.py` 로 변환) | `ai_service/app/config.py` `MODEL_PATH` (환경변수 `AI_MODEL_PATH`, 옛 이름 `MODEL_PATH` 도 읽음) |
+| 모델 이름 · 버전 | `kimchi-yolo11` · `bundle02_B_onnx` | `MODEL_BASE_NAME` · `MODEL_VERSION` (환경변수 `AI_MODEL_KEY`, Django 와 값이 같아야 함) |
 | 입력 크기 | `imgsz = 1280` (사진을 줄이지 않고 1280 창으로 나눠 추론한 뒤 겹친 박스를 합침) | `IMGSZ` (환경변수 `AI_MODEL_IMGSZ`) |
 | 신뢰도 기준 | `conf = 0.25` (팀 평가 기준) | `CONF` (환경변수 `AI_MODEL_CONF`) |
 | 로딩 시점 | 서버 시작 때 1번 (`lifespan` → `ai_model_get()`, `lru_cache`) | `ai_service/app/main.py` · `model.py` |
@@ -33,7 +33,7 @@ confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Djang
 
 ```json
 // 200
-{"status": "ok", "model_name": "kimchi-yolo11-bundle02_B", "model_file": "bundle02_B_best.pt"}
+{"status": "ok", "model_name": "kimchi-yolo11-bundle02_B_onnx", "model_file": "bundle02_B_best.onnx"}
 ```
 
 - 모델 파일이 없으면 서버가 시작되지 않습니다(`FileNotFoundError`). 그래서 `/health` 200 = 서버 켜짐 + 모델 로딩 완료입니다.
@@ -49,18 +49,18 @@ confidence 0.25 는 **검출 결과를 고르는 기준**이고, OK/NG 는 Djang
   "detections": [
     {"class_id": 2, "label": "branch", "confidence": 0.9632, "bbox": [1851.0, 1309.9, 2051.0, 1666.1]}
   ],
-  "model_name": "kimchi-yolo11-bundle02_B",
-  "model": {"name": "kimchi-yolo11", "version": "bundle02_B", "weights_path": "AI/detection-model/models/bundle/bundle02_B_best.pt", "imgsz": 1280, "conf_threshold": 0.25},
+  "model_name": "kimchi-yolo11-bundle02_B_onnx",
+  "model": {"name": "kimchi-yolo11", "version": "bundle02_B_onnx", "weights_path": "AI/detection-model/models/bundle/bundle02_B_best.onnx", "imgsz": 1280, "conf_threshold": 0.25},
   "inference_ms": 969.25
 }
 ```
 
 | 응답 필드 | 뜻 · 추출 기준 | Django 저장 위치 |
 | --- | --- | --- |
-| `detections[].class_id` | YOLO `boxes.cls` | `DetectionResult.class_id` |
+| `detections[].class_id` | ONNX 출력에서 점수가 가장 높은 클래스 번호 | `DetectionResult.class_id` |
 | `detections[].label` | 모델 `names[class_id]` | `DetectionResult.class_name` |
-| `detections[].confidence` | YOLO `boxes.conf` (0 ~ 1, 소수 넷째 자리) | `DetectionResult.confidence` |
-| `detections[].bbox` | YOLO `boxes.xyxy`, **원본 이미지 기준 픽셀** `[x1, y1, x2, y2]` | `DetectionResult.x1 · y1 · x2 · y2` |
+| `detections[].confidence` | 그 클래스의 점수 (0 ~ 1, 소수 넷째 자리) | `DetectionResult.confidence` |
+| `detections[].bbox` | ONNX 출력 박스를 겹친 박스 제거(NMS) 뒤 원본 좌표로 되돌린 값, **원본 이미지 기준 픽셀** `[x1, y1, x2, y2]` | `DetectionResult.x1 · y1 · x2 · y2` |
 | `model` | 실제로 쓴 모델 정보 | `AIModel` (name + version 으로 자동 등록) |
 | `inference_ms` | 추론 시간 | I1 응답 · 화면 표시 |
 | `file_name` · `width` · `height` | 받은 파일 기준 | 쓰지 않음 (Django 가 원본 기준으로 채움) |

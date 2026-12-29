@@ -1,3 +1,16 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["ultralytics==8.4.225", "torch", "torchvision"]
+#
+# [tool.uv.sources]
+# torch = [{ index = "pytorch-cpu" }]
+# torchvision = [{ index = "pytorch-cpu" }]
+#
+# [[tool.uv.index]]
+# name = "pytorch-cpu"
+# url = "https://download.pytorch.org/whl/cpu"
+# explicit = true
+# ///
 """
 [S4 준비] 낙상 영상 프레임 → 관절 좌표 JSON (시스템 밖, PC에서 미리 한 번만)
 - 사전학습 자세 모델 yolo11n-pose 로 프레임마다 사람 관절 17개(COCO 순서)를 뽑음
@@ -5,8 +18,8 @@
 - 한 프레임에 사람이 여럿이면 가장 큰 사람 1명만 남김, 못 찾으면 person = null
 - 결과 JSON 은 S4 재생 스크립트가 "카메라인 척" Django 로 보냄
 
-실행 (영상 폴더에서, ai_service 가상환경 사용) :
-  uv run --project ~/ai_vision/kimchi-vision/ai_service python ~/ai_vision/kimchi-vision/scripts/fall_extract.py --src . --out ../fall_skeletons
+실행 (영상 폴더에서, 필요한 패키지는 위에 적힌 대로 uv 가 임시 환경에 설치) :
+  uv run ~/ai_vision/kimchi-vision/scripts/fall_extract.py --src . --out ../fall_skeletons
 """
 import argparse
 import json
