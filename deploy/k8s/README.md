@@ -9,17 +9,17 @@
 | 이미지 | 쓰는 파일 | 만드는 방법 |
 | --- | --- | --- |
 | `kimchi-backend:1.2` | 06-migrate · 07-django · 08-worker | `docker compose build django` 로 만든 이미지 그대로 |
-| `kimchi-ai:k8s` | 05-fastapi | Docker Compose 로 **지금 실행 중인 fastapi 컨테이너의 이미지**에 이름표를 하나 더 붙임 (아래 명령) |
+| `kimchi-ai:k8s-onnx` | 05-fastapi | Docker Compose 로 **지금 실행 중인 fastapi 컨테이너의 이미지**에 이름표를 하나 더 붙임 (아래 명령) |
 
-`kimchi-ai:k8s` 를 따로 붙이는 이유: `kimchi-ai:1.0` 이름표는 다시 빌드하면 새 이미지로 옮겨 가므로, 실제로 검증한 이미지를 고정해서 쓰기 위함입니다.
+`kimchi-ai:k8s-onnx` 를 따로 붙이는 이유: `kimchi-ai:1.0` 이름표는 다시 빌드하면 새 이미지로 옮겨 가므로, 실제로 검증한 이미지를 고정해서 쓰기 위함입니다.
 
-1. 실행 중인 fastapi 컨테이너의 이미지에 `kimchi-ai:k8s` 이름표 붙이기
+1. 실행 중인 fastapi 컨테이너의 이미지에 `kimchi-ai:k8s-onnx` 이름표 붙이기
 
 ```
-docker tag "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q fastapi)")" kimchi-ai:k8s
+docker tag "$(docker inspect --format '{{.Config.Image}}' "$(docker compose ps -q fastapi)")" kimchi-ai:k8s-onnx
 ```
 
-`{{.Image}}`(이미지 ID)로 하면 Docker Desktop(containerd 이미지 저장소)에서 `No such image: sha256:…` 가 날 수 있어 이미지 **이름**(`kimchi-ai:1.0`)으로 붙입니다. 붙인 뒤 `docker images kimchi-ai` 에서 `1.0` 과 `k8s` 의 IMAGE ID 가 같은지 확인합니다. 컨테이너를 켠 뒤에 이미지를 다시 빌드했다면 `kimchi-ai:1.0` 이 새 이미지로 옮겨 가 있으므로, 먼저 `docker compose up -d --force-recreate fastapi` 로 컨테이너를 새로 만들고 검사 1건을 확인한 뒤에 붙입니다. 이미 `kimchi-ai:k8s` 가 있으면 이 명령을 다시 하지 않습니다.
+`{{.Image}}`(이미지 ID)로 하면 Docker Desktop(containerd 이미지 저장소)에서 `No such image: sha256:…` 가 날 수 있어 이미지 **이름**(`kimchi-ai:1.0`)으로 붙입니다. 붙인 뒤 `docker images kimchi-ai` 에서 `1.0` 과 `k8s-onnx` 의 IMAGE ID 가 같은지 확인합니다. 컨테이너를 켠 뒤에 이미지를 다시 빌드했다면 `kimchi-ai:1.0` 이 새 이미지로 옮겨 가 있으므로, 먼저 `docker compose up -d --force-recreate fastapi` 로 컨테이너를 새로 만들고 검사 1건을 확인한 뒤에 붙입니다. 이미 `kimchi-ai:k8s-onnx` 가 있으면 이 명령을 다시 하지 않습니다.
 
 2. Minikube 시작 (프로필 `kimchi-k8s`)
 
@@ -33,16 +33,16 @@ minikube start -p kimchi-k8s --driver=docker --container-runtime=containerd --cp
 minikube -p kimchi-k8s image load kimchi-backend:1.2
 ```
 ```
-minikube -p kimchi-k8s image load kimchi-ai:k8s
+minikube -p kimchi-k8s image load kimchi-ai:k8s-onnx
 ```
 
-4. 모델 파일 넣기 (05-fastapi 의 hostPath `/data/kimchi-models`, 레포에 없는 `.pt` 파일)
+4. 모델 파일 넣기 (05-fastapi 의 hostPath `/data/kimchi-models`, 레포에 없는 `.onnx` 파일)
 
 ```
 minikube -p kimchi-k8s ssh -- sudo mkdir -p /data/kimchi-models
 ```
 ```
-minikube -p kimchi-k8s cp <모델 경로>/bundle02_B_best.pt kimchi-k8s:/data/kimchi-models/bundle02_B_best.pt
+minikube -p kimchi-k8s cp <모델 경로>/bundle02_B_best.onnx kimchi-k8s:/data/kimchi-models/bundle02_B_best.onnx
 ```
 
 모델을 바꾸면 새 파일을 같은 방법으로 넣고 `01-config.yaml` 의 `AI_MODEL_PATH` · `AI_MODEL_KEY` 를 고친 뒤 다시 적용하고 fastapi · django · worker 를 재시작합니다.
@@ -156,6 +156,22 @@ k -n kimchi rollout restart deployment/django
 ```
 
 Django Pod 가 바뀌므로 포트포워딩을 다시 켭니다.
+
+## 이미 쓰던 클러스터를 ONNX 로 바꿀 때 (처음 한 번)
+
+2026-12-28 부터 AI 서버는 `.onnx` 만 읽습니다. 옛 이미지(`kimchi-ai:k8s`)와 `.pt` 는 지우지 않아도 됩니다. 클러스터를 켠 상태에서, Docker Compose 로 ONNX 검사 1건을 확인한 뒤 위 "먼저 준비할 것"의 1번(이름표) · 3번(`kimchi-ai:k8s-onnx` 넣기) · 4번(모델 넣기)을 하고 아래를 실행합니다.
+
+```
+k apply -f deploy/k8s/01-config.yaml -f deploy/k8s/05-fastapi.yaml
+```
+```
+k -n kimchi rollout status deployment/fastapi --timeout=900s
+```
+```
+k -n kimchi rollout restart deployment/django deployment/worker
+```
+
+Django · Worker 는 설정(`AI_MODEL_KEY`)이 바뀌어도 스스로 다시 읽지 않아서 재시작합니다. 이 순서를 빠뜨리면 모델 이름이 달라 검사가 `FAILED` 가 됩니다. Pod 가 바뀌므로 포트포워딩도 다시 켭니다.
 
 ## Backend 이미지를 새 버전으로 바꿀 때
 
