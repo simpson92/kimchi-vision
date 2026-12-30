@@ -14,6 +14,7 @@ urlpatterns = [
     path('inspections/', include('inspections.urls')),         # 검사 API
     path('dashboard/', include('dashboard.urls')),
     path('safety/', include('safety.urls')),                   # S4 쓰러짐 감지 · 라인 상태
+    path('camera/', include('camera.urls')),                   # 카메라 촬영 요청 (버튼 → PC 촬영 프로그램)
     path('health/', health_api, name='health'),                # 서버가 켜져 있는지 (Kubernetes 가 5초마다 확인)
     path('', include('django_prometheus.urls')),               # /metrics (Prometheus 가 5초마다 가져감)
     path('pipeline-metrics', pipeline_metrics_view),           # P3 Redis 큐 길이 · DB 상태별 작업 수

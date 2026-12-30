@@ -1,6 +1,7 @@
 document.addEventListener("DOMContentLoaded", function () {
     const imageInput = document.getElementById("imageInput");
     const fileBtn = document.getElementById("fileBtn");
+    const cameraBtn = document.getElementById("cameraBtn");
     const inferBtn = document.getElementById("inferBtn");
     const inferHintText = document.getElementById("inferHintText");
 
@@ -26,13 +27,14 @@ document.addEventListener("DOMContentLoaded", function () {
         const hasImage = imageInput.files.length > 0;
         inferBtn.disabled = isInferring || !(isLoggedIn && hasImage);
         fileBtn.disabled = isInferring;
+        cameraBtn.disabled = isInferring || !isLoggedIn;   // 카메라는 이미지를 안 골라도 됨
 
         if (isInferring) {
             inferHintText.textContent = "검사가 끝나면 다른 이미지를 고를 수 있습니다.";
         } else if (!isLoggedIn) {
             inferHintText.textContent = "로그인 후 AI 추론을 사용할 수 있습니다.";
         } else if (!hasImage) {
-            inferHintText.textContent = "파일 불러오기로 이미지를 먼저 선택해주세요.";
+            inferHintText.textContent = "파일을 불러오거나 카메라로 촬영해주세요.";
         } else {
             inferHintText.textContent = "";
         }
@@ -55,6 +57,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
     fileBtn.addEventListener("click", handleFileBtnClick);
 
+    // 미리보기 비우기 (파일 선택을 취소했거나 새로 촬영할 때)
+    function clearPreview() {
+        imagePreviewImg.style.display = "none";
+        imagePlaceholderText.style.display = "block";
+        fileNameText.textContent = "";
+    }
+
     // ------------------------------
     // M1 자리에 미리보기
     // ------------------------------
@@ -62,9 +71,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const file = imageInput.files[0];
 
         if (!file) {
-            imagePreviewImg.style.display = "none";
-            imagePlaceholderText.style.display = "block";
-            fileNameText.textContent = "";
+            clearPreview();
             updateInferBtn();
             return;
         }
@@ -240,4 +247,91 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     inferBtn.addEventListener("click", handleInferBtnClick);
+
+    // ------------------------------
+    // 카메라 촬영 → 검사
+    // 요청 POST /camera/api/shots/ → 202 + shot_id
+    // 상태 GET /camera/api/shots/{shot_id}/ 를 1초마다 → 사진이 도착하면 job_id 가 생김
+    // 그다음은 파일 검사와 똑같이 job_id 로 결과를 기다림
+    // ------------------------------
+    async function pollShotStatus(shotId) {
+        for (let count = 1; count <= POLL_MAX_COUNT; count++) {
+            await waitMs(POLL_INTERVAL_MS);
+            const response = await api.get(`/camera/api/shots/${shotId}/`);
+            const shot = response.data;
+
+            if (shot.job_id !== null || shot.status === "FAILED") return shot;
+            renderMessage(shot.status === "WAITING" ? "촬영 프로그램을 기다리는 중입니다..." : "카메라로 촬영 중입니다...");
+        }
+        return null;
+    }
+
+    // 찍은 사진을 미리보기 자리에 표시 (이미지는 로그인 확인이 필요해서 api 로 받음)
+    async function showJobImage(jobId) {
+        try {
+            const response = await api.get(`/inspections/api/jobs/${jobId}/image/`, { responseType: "blob" });
+            const url = URL.createObjectURL(response.data);
+            imagePreviewImg.onload = () => URL.revokeObjectURL(url);
+            imagePreviewImg.src = url;
+            imagePreviewImg.style.display = "block";
+            imagePlaceholderText.style.display = "none";
+            fileNameText.textContent = `카메라 촬영 · 검사 번호 ${jobId}`;
+        } catch (error) {
+            console.error("촬영 사진 표시 실패:", error);   // 사진이 안 보여도 검사 결과는 계속 기다림
+        }
+    }
+
+    async function handleCameraBtnClick() {
+        isInferring = true;
+        imageInput.value = "";   // 앞에서 고른 파일이 남아 있으면 AI 추론이 그 파일을 검사하게 되므로 비움
+        clearPreview();
+        updateInferBtn();
+        cameraBtn.textContent = "촬영 중...";
+        renderMessage("촬영을 요청하는 중입니다...");
+
+        const clickStart = performance.now();
+
+        try {
+            // 1️⃣ 촬영 요청
+            const response = await api.post("/camera/api/shots/");
+            const shotId = response.data.shot_id;
+            console.info(`[camera] event=shot_requested shot_id=${shotId}`);
+
+            // 2️⃣ 사진이 도착할 때까지 확인
+            const shot = await pollShotStatus(shotId);
+
+            if (shot === null || shot.job_id === null) {
+                console.warn(`[camera] event=shot_failed shot_id=${shotId}`);
+                renderMessage(shot?.error_msg || "사진이 도착하지 않았습니다. 다시 시도해주세요.", "error-text");
+                return;
+            }
+
+            // 3️⃣ 찍은 사진 표시 + 검사 결과 기다리기
+            cameraBtn.textContent = "검사 중...";
+            renderMessage("검사 대기 중입니다...");
+            showJobImage(shot.job_id);
+            const job = await pollJobStatus(shot.job_id);
+
+            if (job === null) {
+                renderMessage("검사가 오래 걸리고 있습니다. 잠시 후 검사 이력에서 확인해주세요.", "error-text");
+                return;
+            }
+            if (job.status === "FAILED") {
+                renderMessage("검사에 실패했습니다. 잠시 후 다시 시도해주세요.", "error-text");
+                return;
+            }
+
+            renderJobResult(job);
+            console.info(`[camera] event=result_rendered shot_id=${shotId} job_id=${shot.job_id} duration_ms=${Math.round(performance.now() - clickStart)}`);
+        } catch (error) {
+            console.error("카메라 검사 실패:", error.response?.data || error);
+            renderMessage("카메라 검사 실패: " + getErrorMessage(error), "error-text");
+        } finally {
+            isInferring = false;
+            cameraBtn.textContent = "카메라 촬영";
+            updateInferBtn();
+        }
+    }
+
+    cameraBtn.addEventListener("click", handleCameraBtnClick);
 });
