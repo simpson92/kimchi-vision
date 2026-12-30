@@ -61,8 +61,21 @@
         <p id="inferHintText" class="hint">로그인 후 AI 추론을 사용할 수 있습니다.</p>
     </div>
 
-    <!-- ==================== 오른쪽 : 검사 결과 ==================== -->
+    <!-- ==================== 오른쪽 : 벨트 상태 + 검사 결과 ==================== -->
     <div class="right-area">
+
+        <!-- 컨베이어 벨트 가동 · 정지 (S4 쓰러짐이면 정지, 라즈베리파이 화면과 같은 상태) -->
+        <div class="belt-box card" id="beltBox" data-state="UNKNOWN">
+            <h2>컨베이어 벨트</h2>
+            <div class="belt-lamps">
+                <span class="belt-lamp lamp-run">가동</span>
+                <span class="belt-lamp lamp-stop">정지</span>
+            </div>
+            <!-- 로그인 전 · 연결 실패일 때만 글자가 나옴 -->
+            <span id="beltNoteText" class="belt-note muted" role="status">로그인 필요</span>
+            <!-- 재가동 : 정지 중에 관리자(is_staff)에게만 보임 -->
+            <button type="button" id="beltResumeBtn" class="btn btn-small btn-primary" style="display: none;">재가동</button>
+        </div>
 
         <!-- 추론 결과 (피그마에는 없지만 결과를 보여줄 자리) -->
         <div class="result-box card">
@@ -79,4 +92,5 @@
 {% block script %}
 <script src="{% static 'js/auth.js' %}"></script>
 <script src="{% static 'js/main.js' %}"></script>
+<script src="{% static 'js/belt.js' %}"></script>
 {% endblock %}

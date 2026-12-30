@@ -136,12 +136,12 @@ function getErrorMessage(error) {
 
 // ------------------------------
 // 로그인 상태가 바뀌었다고 다른 JS 에 알리기
-// auth.js 가 보내고 → main.js 가 받아서 M2 버튼을 켜고 끔
+// auth.js 가 보내고 → main.js(M2 버튼 켜고 끄기) · belt.js(벨트 상태) 가 받음
 // ------------------------------
-function emitAuthChanged(isAuthenticated, username = "") {
+function emitAuthChanged(isAuthenticated, username = "", isStaff = false) {
     document.dispatchEvent(
         new CustomEvent("auth:changed", {
-            detail: { isAuthenticated, username },
+            detail: { isAuthenticated, username, isStaff },
         })
     );
 }
