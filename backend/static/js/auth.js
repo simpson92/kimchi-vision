@@ -29,8 +29,8 @@ document.addEventListener("DOMContentLoaded", function () {
         // (버튼을 숨기는 건 화면 편의일 뿐, 실제로 막는 건 서버의 IsAdminUser)
         dashboardLink.style.display = isAuthenticated && isStaff ? "inline-flex" : "none";
 
-        // main.js 에 알림 → M2 버튼 켜고 끄기
-        emitAuthChanged(isAuthenticated, username);
+        // main.js · belt.js 에 알림 → M2 버튼 켜고 끄기 · 벨트 상태 보이기
+        emitAuthChanged(isAuthenticated, username, isStaff);
     }
 
     // ID / PW 입력값 가져오기 (비어 있으면 null)
