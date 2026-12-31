@@ -49,6 +49,12 @@ class Command(BaseCommand):
                     convert_dates=False,
                     dtype=False,
                 )
+                # 같은 번호가 여러 줄이면 마지막 줄만 사용
+                df = (
+                    df.drop_duplicates(subset="id", keep="last")
+                    .sort_values("id")
+                    .reset_index(drop=True)
+                )
 
             # 정수형 ID 자료형 통일
             for column in df.columns:

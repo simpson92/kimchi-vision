@@ -16,8 +16,8 @@ k() {
 # 1. 기존 클러스터 시작 (YAML·PVC 데이터는 그대로 유지)
 minikube start -p "$PROFILE"
 
-# 2. 7개 Deployment 가 준비될 때까지 대기
-for deploy in postgres redis fastapi django worker prometheus grafana
+# 2. 8개 Deployment 가 준비될 때까지 대기
+for deploy in postgres redis fastapi django worker beat prometheus grafana
 do
     k -n "$NS" rollout status deployment/"$deploy" --timeout=900s
 done
@@ -25,7 +25,7 @@ done
 # 2-1. Pod 가 실제로 Ready 가 될 때까지 대기
 #      (minikube stop 뒤 다시 켜면 rollout status 는 예전 상태를 보고 바로 끝나므로 Pod 를 직접 확인)
 k -n "$NS" wait pod \
-    -l 'app in (postgres,redis,fastapi,django,worker,prometheus,grafana)' \
+    -l 'app in (postgres,redis,fastapi,django,worker,beat,prometheus,grafana)' \
     --for=condition=Ready --timeout=900s
 
 # 3. 포트가 이미 사용 중이면 중단 (이전 포트포워딩이 남아 있는 경우)

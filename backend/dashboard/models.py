@@ -62,6 +62,8 @@ class InspectionMart(models.Model):
     ng_count = models.PositiveIntegerField("불량 수", default=0)
     unknown_count = models.PositiveIntegerField("판정불가 수", default=0)
     total_count = models.PositiveIntegerField("전체 수", default=0)
+    # Gold 를 옮겨 담은 시각 (대시보드의 "마지막 집계 시각"). 아직 한 번도 안 옮겼으면 NULL
+    updated_at = models.DateTimeField("집계 시각", null=True, blank=True)
 
     class Meta:
         verbose_name = "검사 마트"
@@ -77,3 +79,31 @@ class InspectionMart(models.Model):
 
     def __str__(self):
         return f"{self.date} (전체 {self.total_count})"
+
+
+class InspectionDefectMart(models.Model):
+    """
+    [이물 유형 마트] 날짜 + 이물 클래스 1개당 1줄
+    - 원본: Gold 파일 mart_defect.parquet
+    - 만드는 방법: dashboard/services.py 의 mart_build_from_gold()
+    """
+
+    date = models.DateField("날짜")
+    class_id = models.PositiveSmallIntegerField("클래스 번호")
+    class_name = models.CharField("클래스 이름", max_length=50)
+    detection_count = models.PositiveIntegerField("검출 수")                 # 이물 개수
+    inspection_count = models.PositiveIntegerField("검사 수")                # 그 이물이 1개 이상 나온 검사 수
+
+    class Meta:
+        verbose_name = "이물 유형 마트"
+        verbose_name_plural = "이물 유형 마트"
+        ordering = ["-date", "class_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["date", "class_id", "class_name"],
+                name="defect_mart_date_class_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.date} {self.class_name} ({self.detection_count})"

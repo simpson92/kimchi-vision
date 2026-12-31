@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ai_gateway.services import AIResponseError, AIServerError, ai_server_predict
-from dashboard.services import mart_build_for, lakehouse_raw_create
+from dashboard.services import lakehouse_raw_create
 
 from .metrics import JOB_QUEUE_WAIT, JOB_TOTAL, JOBS_CREATED, JOBS_FINISHED
 from .models import AIModel, DetectionResult, Device, InferenceEvent, InspectionJob
@@ -183,7 +183,7 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
 
     2. AI 서버 호출 .......................... 실패하면 FAILED (+ error_msg) 로 남기고 InspectionError
     3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
-    4. 오늘 마트 갱신
+    - 대시보드 통계는 여기서 갱신하지 않음 → 1분마다 도는 dashboard 의 lakehouse_run 이 Gold 를 거쳐 갱신
 
     반환 : (event, result)
     """
@@ -261,12 +261,6 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
         job_mark_failed(job, f"결과 저장 오류: {error}", start)
         raise InspectionError(job, "검사 결과를 저장하지 못했습니다.", 500) from error
 
-    # 4️⃣ 오늘 마트 갱신 (실패해도 검사 자체는 성공이므로 로그만 남김)
-    try:
-        mart_build_for(event.recorded_at)
-    except Exception:
-        logger.exception("마트 갱신 실패 (event=%s)", event.event_id)
-
     logger.info(
         "event=job_done job_id=%s status=%s duration_ms=%s event_id=%s",
         job.pk, job.status, to_elapsed_ms(start), event.event_id,
@@ -319,7 +313,7 @@ def inspection_run_queued(job_id, file_name):
 
     1. PENDING → RUNNING + started_at ...... 조건부 UPDATE 1번 (PENDING 이 아니면 건너뜀 → 중복 실행 방지)
     2. 저장된 이미지 열기 + SHA-256 계산 .... 접수 때 저장한 media/uploads/... 파일
-    3. AI 호출 · 결과 저장 · 마트 ........... inspection_run_ai (동기와 같은 함수)
+    3. AI 호출 · 결과 저장 .................. inspection_run_ai (동기와 같은 함수)
        실패하면 Job 은 FAILED 로 남음 (Worker 는 죽지 않고 다음 작업으로)
     """
     start = time.perf_counter()

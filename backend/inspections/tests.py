@@ -256,9 +256,8 @@ class InspectionRunApiTests(APITestCase):
         self.assertEqual(job.ai_model.version, "exp001")
         self.assertEqual(job.ai_model.imgsz, 1280)
 
-        # 오늘 마트가 바로 갱신됨
-        mart = InspectionMart.objects.get(date=event.recorded_at.astimezone().date())
-        self.assertEqual((mart.ng_count, mart.total_count), (1, 1))
+        # 통계 테이블은 바로 바뀌지 않음 (1분마다 도는 lakehouse_run 이 Gold 를 거쳐 갱신)
+        self.assertFalse(InspectionMart.objects.exists())
 
     @patch("inspections.services.ai_server_predict", return_value=CLEAN_RESULT)
     def test_이물이_없으면_OK_이고_확신도는_NULL(self, mock_ai):
@@ -877,12 +876,8 @@ class MockInspectionTests(APITestCase):
             raw.raw_payload["model_name"], "kimchi-mock-v1"
         )
 
-        # Mart 갱신 확인
-        mart = InspectionMart.objects.get(
-            date=event.recorded_at.astimezone().date()
-        )
-        self.assertEqual(mart.ng_count, 1)
-        self.assertEqual(mart.total_count, 1)
+        # 통계 테이블은 lakehouse_run 이 따로 갱신함
+        self.assertFalse(InspectionMart.objects.exists())
 
 
 class MetricsEndpointTests(TestCase):

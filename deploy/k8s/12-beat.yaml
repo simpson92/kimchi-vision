@@ -1,0 +1,44 @@
+# 10초마다 집계 작업을 Redis 에 넣는 알람시계 (실행은 worker)
+# 2개 이상 켜면 같은 작업이 여러 번 들어가므로 replicas 는 항상 1, 바꿀 때도 옛 Pod 를 먼저 끔 (Recreate)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beat
+  namespace: kimchi
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: beat
+  template:
+    metadata:
+      labels:
+        app: beat
+    spec:
+      containers:
+      - name: beat
+        image: kimchi-backend:1.5
+        imagePullPolicy: Never
+        command:
+        - celery
+        - -A
+        - config
+        - beat
+        - -l
+        - info
+        - --schedule
+        - /tmp/celerybeat-schedule
+        envFrom:
+        - configMapRef:
+            name: kimchi-config
+        - secretRef:
+            name: kimchi-secret
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 250m
+            memory: 512Mi

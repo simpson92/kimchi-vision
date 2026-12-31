@@ -411,10 +411,10 @@ button {
     font-size: 14px;
 }
 
-/* D2 숫자 카드 4개 : 가로 한 줄 */
+/* D2 숫자 카드 6개 : 가로 3개씩 두 줄 */
 .card-row {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 16px;
     margin: 16px 0;
 }
@@ -427,6 +427,13 @@ button {
 
 .stat-card strong {
     font-size: 28px;
+}
+
+/* 검사량이 바뀌었을 때만 보이는 글자 (예: 31건 → 32건) */
+.total-change:not(:empty) {
+    margin-left: 8px;
+    color: var(--primary);
+    font-weight: 700;
 }
 
 /* D3 · D4 그래프 2칸 */

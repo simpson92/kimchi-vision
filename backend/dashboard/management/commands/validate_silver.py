@@ -1,3 +1,4 @@
+import json
 import math
 
 import pandas as pd
@@ -33,9 +34,11 @@ class Command(BaseCommand):
             with (bronze_dir / f"{name}.jsonl").open(
                 encoding="utf-8"
             ) as file:
-                bronze_count = sum(
-                    1 for line in file if line.strip()
-                )
+                # Silver 는 중복을 뺀 결과라서 Bronze 도 번호 기준으로 셈
+                bronze_count = len({
+                    json.loads(line)["id"]
+                    for line in file if line.strip()
+                })
 
             checks[f"V01 {name} count"] = (
                 len(df) == bronze_count

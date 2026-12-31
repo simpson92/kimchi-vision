@@ -1,6 +1,6 @@
 # deploy/k8s — Kubernetes (Minikube) 배포 설정
 
-13회차 Kubernetes 실습용 YAML 12개입니다. Docker Compose 에서 만든 Docker 이미지를 Minikube 에서 그대로 씁니다.
+13회차 Kubernetes 실습용 YAML 13개입니다. Docker Compose 에서 만든 Docker 이미지를 Minikube 에서 그대로 씁니다.
 
 ## 먼저 준비할 것 (처음 한 번)
 
@@ -8,7 +8,7 @@
 
 | 이미지 | 쓰는 파일 | 만드는 방법 |
 | --- | --- | --- |
-| `kimchi-backend:1.4` | 06-migrate · 07-django · 08-worker | `docker compose build django` 로 만든 이미지 그대로 |
+| `kimchi-backend:1.5` | 06-migrate · 07-django · 08-worker · 12-beat | `docker compose build django` 로 만든 이미지 그대로 |
 | `kimchi-ai:k8s-onnx` | 05-fastapi | Docker Compose 로 **지금 실행 중인 fastapi 컨테이너의 이미지**에 이름표를 하나 더 붙임 (아래 명령) |
 
 `kimchi-ai:k8s-onnx` 를 따로 붙이는 이유: `kimchi-ai:1.0` 이름표는 다시 빌드하면 새 이미지로 옮겨 가므로, 실제로 검증한 이미지를 고정해서 쓰기 위함입니다.
@@ -30,7 +30,7 @@ minikube start -p kimchi-k8s --driver=docker --container-runtime=containerd --cp
 3. 이미지 넣기
 
 ```
-minikube -p kimchi-k8s image load kimchi-backend:1.4
+minikube -p kimchi-k8s image load kimchi-backend:1.5
 ```
 ```
 minikube -p kimchi-k8s image load kimchi-ai:k8s-onnx
@@ -49,7 +49,7 @@ minikube -p kimchi-k8s cp <모델 경로>/bundle02_B_best.onnx kimchi-k8s:/data/
 
 ## 적용 순서
 
-`00` → `01` → `02` → `03` · `04` → `05` → `06`(마이그레이션 Job 이 끝날 때까지 기다림) → `07` · `08` → `09` · `10`. `11-hpa.yaml` 은 자동 확장 실습 때만 적용합니다. 명령은 레포 루트에서 실행합니다.
+`00` → `01` → `02` → `03` · `04` → `05` → `06`(마이그레이션 Job 이 끝날 때까지 기다림) → `07` · `08` · `12` → `09` · `10`. `11-hpa.yaml` 은 자동 확장 실습 때만 적용합니다. 명령은 레포 루트에서 실행합니다.
 
 1. 짧은 이름 `k` 만들기 (새 터미널마다 한 번)
 
@@ -81,10 +81,10 @@ k apply -f deploy/k8s/06-migrate.yaml
 k -n kimchi wait job/migrate --for=condition=Complete --timeout=300s
 ```
 
-5. Django · Worker · Prometheus · Grafana
+5. Django · Worker · Beat · Prometheus · Grafana
 
 ```
-k apply -f deploy/k8s/07-django.yaml -f deploy/k8s/08-worker.yaml -f deploy/k8s/09-prometheus.yaml -f deploy/k8s/10-grafana.yaml
+k apply -f deploy/k8s/07-django.yaml -f deploy/k8s/08-worker.yaml -f deploy/k8s/12-beat.yaml -f deploy/k8s/09-prometheus.yaml -f deploy/k8s/10-grafana.yaml
 ```
 
 6. 전체 Ready 대기 · 포트포워딩 · 응답 확인
@@ -108,7 +108,8 @@ k -n kimchi exec -it deployment/django -- python manage.py createsuperuser
 참고
 
 - 네임스페이스: `kimchi`
-- 서비스 이름은 Docker Compose 와 같습니다 (`django` · `fastapi` · `worker` · `postgres` · `redis` · `prometheus` · `grafana`).
+- 서비스 이름은 Docker Compose 와 같습니다 (`django` · `fastapi` · `worker` · `postgres` · `redis` · `prometheus` · `grafana`). `beat` 는 접속할 일이 없어 Service 가 없습니다.
+- 레이크하우스 파일(Bronze · Silver · Gold)은 PVC `lakehouse-data` 에 남습니다. Docker Compose 의 `backend/lakehouse/` 와는 별개입니다.
 - DB 는 새 저장공간(PVC)을 씁니다. Docker 의 기존 데이터는 옮기지 않으므로 관리자 계정(`createsuperuser`)을 새로 만들어야 합니다.
 - `01-config.yaml` 의 비밀번호 · `DJANGO_SECRET_KEY` 는 로컬 실습용 값입니다. 실제 비밀번호 · Discord 웹훅 주소는 넣지 않습니다.
 
@@ -120,7 +121,7 @@ k -n kimchi exec -it deployment/django -- python manage.py createsuperuser
 ./deploy/start_k8s.sh
 ```
 
-클러스터 시작 → 7개 Pod Ready 대기 → 포트포워딩 4개(아래 표) → 응답 확인까지 한 번에 합니다. 포트포워딩 로그는 `/tmp/kimchi-k8s-logs/`.
+클러스터 시작 → 8개 Pod Ready 대기 → 포트포워딩 4개(아래 표) → 응답 확인까지 한 번에 합니다. 포트포워딩 로그는 `/tmp/kimchi-k8s-logs/`.
 
 | 서비스 | 주소 | 계정 |
 | --- | --- | --- |
@@ -175,25 +176,25 @@ Django · Worker 는 설정(`AI_MODEL_KEY`)이 바뀌어도 스스로 다시 읽
 
 ## Backend 이미지를 새 버전으로 바꿀 때
 
-`compose.yaml` 과 `06` · `07` · `08` 의 이미지 버전을 같이 올린 뒤(예: `1.4` → `1.5`) 아래 순서로 합니다. 끝난 `migrate` Job 은 이미지를 바꿀 수 없어서 먼저 지웁니다(DB 데이터는 안 지워짐).
+`compose.yaml` 과 `06` · `07` · `08` · `12` 의 이미지 버전을 같이 올린 뒤(예: `1.5` → `1.6`) 아래 순서로 합니다. 끝난 `migrate` Job 은 이미지를 바꿀 수 없어서 먼저 지웁니다(DB 데이터는 안 지워짐).
 
 ```
 docker compose build django
 ```
 ```
-minikube -p kimchi-k8s image load kimchi-backend:1.4
+minikube -p kimchi-k8s image load kimchi-backend:1.5
 ```
 ```
 k -n kimchi delete job migrate
 ```
 ```
-k apply -f deploy/k8s/01-config.yaml -f deploy/k8s/06-migrate.yaml
+k apply -f deploy/k8s/01-config.yaml -f deploy/k8s/02-storage.yaml -f deploy/k8s/06-migrate.yaml
 ```
 ```
 k -n kimchi wait job/migrate --for=condition=Complete --timeout=300s
 ```
 ```
-k apply -f deploy/k8s/07-django.yaml -f deploy/k8s/08-worker.yaml
+k apply -f deploy/k8s/07-django.yaml -f deploy/k8s/08-worker.yaml -f deploy/k8s/12-beat.yaml
 ```
 ```
 k -n kimchi rollout status deployment/django
