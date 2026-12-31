@@ -5,7 +5,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: kimchi-backend:1.4
+    image: kimchi-backend:1.5
     # 프로세스는 1개만 (--workers 1) : 쓰러짐 판정(FallJudge)과 지표를 메모리에 두어서 여러 개면 값이 나뉨
     command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --threads 4 --access-logfile - --error-logfile -
     ports:
@@ -34,7 +34,7 @@ services:
         condition: service_healthy
 
   worker:
-    image: kimchi-backend:1.4
+    image: kimchi-backend:1.5
     # 동시에 2개까지 : AI 추론은 predict_lock 으로 1건씩이라 더 늘려도 빨라지지 않음 (나머지는 Redis 에서 대기)
     # S1 실험 때만 .env 의 WORKER_CONCURRENCY 로 바꿈 (2 → 8)
     command: celery -A config worker -l info --concurrency ${WORKER_CONCURRENCY:-2}
@@ -53,6 +53,7 @@ services:
       AI_MODEL_CONF: ${AI_MODEL_CONF:-0.25}
     volumes:
       - ./backend/media:/app/media
+      - ./backend/lakehouse:/app/lakehouse   # 집계 결과 파일 (Bronze · Silver · Gold)
     depends_on:
       django:
         condition: service_started
@@ -61,6 +62,25 @@ services:
       redis:
         condition: service_healthy
       fastapi:
+        condition: service_healthy
+
+  beat:
+    # 알람시계 : 10초마다 Redis 에 집계 작업만 넣음 (실행은 worker). 여러 개 켜면 작업도 여러 번 들어가니 항상 1개
+    image: kimchi-backend:1.5
+    command: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL}
+    depends_on:
+      worker:
+        condition: service_started
+      redis:
         condition: service_healthy
 
   fastapi:

@@ -247,6 +247,7 @@ LOGGING = {
         "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "inspections": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "ai_gateway": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "dashboard": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "safety": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
@@ -259,6 +260,14 @@ CELERY_TASK_IGNORE_RESULT = True
 # Worker 가 Redis 에서 작업을 미리 쥐어 두지 않게 (실행 중인 것 말고는 Redis 에 남음)
 # → kimchi_queue_length 가 실제 대기 수와 맞음 (모니터링 리뷰)
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+# 정해진 시간마다 실행할 작업 (16-4) : beat 컨테이너가 이 표를 보고 Redis 에 작업을 넣음 (실행은 Worker)
+CELERY_BEAT_SCHEDULE = {
+    "lakehouse-run": {
+        "task": "dashboard.tasks.lakehouse_run_task",
+        "schedule": 10.0,               # 10초마다
+        "options": {"expires": 8},      # 8초 안에 시작 못 하면 버림 → 검사가 밀려도 집계 작업이 쌓이지 않음
+    },
+}
 
 
 # S4 쓰러짐 알림 (12-6) : Discord 웹훅 주소 · 비어 있으면 알림을 보내지 않음

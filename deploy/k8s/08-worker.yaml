@@ -31,7 +31,7 @@ spec:
     spec:
       containers:
       - name: worker
-        image: kimchi-backend:1.4
+        image: kimchi-backend:1.5
         imagePullPolicy: Never
         command:
         - sh
@@ -75,6 +75,8 @@ spec:
         volumeMounts:
         - name: media
           mountPath: /app/media
+        - name: lakehouse
+          mountPath: /app/lakehouse
         - name: worker-metrics
           mountPath: /tmp/prometheus
       terminationGracePeriodSeconds: 45
@@ -82,5 +84,8 @@ spec:
       - name: media
         persistentVolumeClaim:
           claimName: media-data
+      - name: lakehouse
+        persistentVolumeClaim:
+          claimName: lakehouse-data
       - name: worker-metrics
         emptyDir: {}

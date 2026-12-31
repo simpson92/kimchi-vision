@@ -50,7 +50,9 @@ class Command(BaseCommand):
             ["date", "class_id", "class_name"],
             as_index=False,
         ).agg(
-            detection_count=("id", "count")
+            detection_count=("id", "count"),
+            # 그 이물이 1개 이상 나온 검사 수 (한 사진에 3개 있어도 1)
+            inspection_count=("inference_id", "nunique"),
         )
 
         defect = defect.sort_values(

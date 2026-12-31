@@ -31,10 +31,17 @@
     </div>
 
     <p id="dashMessageText" class="hint"></p>
+    <!-- 5초마다 자동 갱신 : 마지막 집계 시각 · 검사량 변화 -->
+    <p class="hint">
+        마지막 집계 <strong id="martUpdatedText">-</strong>
+        <span id="totalChangeText" class="total-change"></span>
+    </p>
 
     <div class="card-row">
-        <div class="card stat-card"><p>전체 검사</p><strong id="jobCountCard">-</strong></div>
-        <div class="card stat-card"><p>불량률</p><strong id="defectRateCard">-</strong></div>
+        <div class="card stat-card"><p>전체 검사량</p><strong id="totalCountCard">-</strong></div>
+        <div class="card stat-card"><p>정상 (OK)</p><strong id="okCountCard">-</strong></div>
+        <div class="card stat-card"><p>불량 (NG)</p><strong id="ngCountCard">-</strong></div>
+        <div class="card stat-card"><p>불량 판정률</p><strong id="defectRateCard">-</strong></div>
         <div class="card stat-card"><p>실패율</p><strong id="failureRateCard">-</strong></div>
         <div class="card stat-card"><p>검출 이물 수</p><strong id="detectionCountCard">-</strong></div>
     </div>

@@ -15,9 +15,9 @@ from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from inspections.models import AIModel, DetectionResult, InferenceEvent, InspectionJob
+from inspections.models import AIModel, InferenceEvent, InspectionJob
 
-from .models import InspectionMart
+from .models import InspectionDefectMart, InspectionMart
 from .services import mart_build_daily
 
 KST = ZoneInfo("Asia/Seoul")
@@ -119,13 +119,9 @@ class StatsSummaryApiTests(APITestCase):
         if decision is None:
             return InspectionJob.objects.create(img_path="x.jpg", status="FAILED")
         job = InspectionJob.objects.create(img_path="x.jpg", status="SUCCESS", duration_ms=duration_ms)
-        event = InferenceEvent.objects.create(
+        InferenceEvent.objects.create(
             job=job, ai_model=self.model, decision=decision, file_name="x.jpg", detection_count=boxes,
         )
-        for _ in range(boxes):
-            DetectionResult.objects.create(
-                inference=event, class_id=3, class_name="insect", x1=1, y1=2, x2=3, y2=4, confidence=0.9
-            )
         return job
 
     def test_로그인_안_하거나_일반_사용자면_403(self):
@@ -137,12 +133,17 @@ class StatsSummaryApiTests(APITestCase):
         self.make_job("OK", duration_ms=100)
         self.make_job("NG", boxes=2, duration_ms=300)
         self.make_job(None)
-        mart_build_daily(timezone.localdate())
+        today = timezone.localdate()
+        mart_build_daily(today)
+        InspectionDefectMart.objects.create(
+            date=today, class_id=3, class_name="insect", detection_count=2, inspection_count=1,
+        )
         self.client.force_authenticate(self.admin)
 
         data = self.client.get(self.url).data
 
         self.assertEqual(data["job_count"], 3)
+        self.assertEqual(data["total_count"], 2)   # 실패한 검사는 마트에 안 들어감
         self.assertEqual(data["success_count"], 2)
         self.assertEqual(data["failed_count"], 1)
         self.assertEqual(data["ok_count"], 1)
@@ -158,6 +159,9 @@ class StatsSummaryApiTests(APITestCase):
         data = self.client.get(self.url).data
 
         self.assertEqual(data["job_count"], 0)
+        self.assertEqual(data["total_count"], 0)
+        self.assertEqual(data["detection_count"], 0)
+        self.assertIsNone(data["mart_updated_at"])
         self.assertIsNone(data["defect_rate"])
         self.assertIsNone(data["failure_rate"])
         self.assertIsNone(data["avg_duration_ms"])
@@ -230,22 +234,12 @@ class StatsClassesApiTests(APITestCase):
         User = get_user_model()
         self.user = User.objects.create_user("kimchi01", password="pw1234")
         self.admin = User.objects.create_user("admin01", password="pw1234", is_staff=True)
-        self.model = AIModel.objects.create(
-            name="kimchi-yolo11", version="exp001", weights_path="w.pt", imgsz=1280, conf_threshold=0.25
-        )
 
-    def make_event(self, boxes, when=None):
-        """boxes : [(class_id, class_name), ...] 이물 1개당 1개"""
-        job = InspectionJob.objects.create(img_path="x.jpg", status="SUCCESS")
-        event = InferenceEvent.objects.create(
-            job=job, ai_model=self.model, decision="NG", file_name="x.jpg",
-            detection_count=len(boxes), recorded_at=when or timezone.now(),
+    def make_mart(self, day, class_id, class_name, detections, inspections):
+        InspectionDefectMart.objects.create(
+            date=day, class_id=class_id, class_name=class_name,
+            detection_count=detections, inspection_count=inspections,
         )
-        for class_id, class_name in boxes:
-            DetectionResult.objects.create(
-                inference=event, class_id=class_id, class_name=class_name,
-                x1=1, y1=2, x2=3, y2=4, confidence=0.9,
-            )
 
     def test_로그인_안_하거나_일반_사용자면_403(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
@@ -253,9 +247,10 @@ class StatsClassesApiTests(APITestCase):
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
     def test_검출_수와_검사_수_많은_순서(self):
-        self.make_event([(3, "insect")] * 3)
-        self.make_event([(3, "insect"), (0, "leaf_paper")])
-        self.make_event([(0, "leaf_paper")])
+        today = timezone.localdate()
+        self.make_mart(today - timedelta(days=1), 3, "insect", 3, 1)
+        self.make_mart(today, 3, "insect", 1, 1)
+        self.make_mart(today, 0, "leaf_paper", 2, 2)
         self.client.force_authenticate(self.admin)
 
         res = self.client.get(self.url)
@@ -267,7 +262,7 @@ class StatsClassesApiTests(APITestCase):
         ])
 
     def test_기간_밖_검출은_빠진다(self):
-        self.make_event([(3, "insect")], when=datetime(2026, 11, 1, 12, 0, tzinfo=KST))
+        self.make_mart(date(2026, 11, 1), 3, "insect", 1, 1)
         self.client.force_authenticate(self.admin)
 
         res = self.client.get(self.url, {"date_from": "2026-12-01", "date_to": "2026-12-03"})

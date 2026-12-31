@@ -4,8 +4,8 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 계산 기준 테이블 | 판정 건수 `dashboard_inspectionmart` (날짜 1일당 1줄) · 실패 · 처리 시간 `inspections_inspectionjob` · 이물 종류 `inspections_detectionresult` · 장치 · 모델별 `inspections_inferenceevent` |
-| 사용처 | 관리자 통계 화면 (나중), 발표 자료 |
+| 계산 기준 테이블 | 판정 건수 `dashboard_inspectionmart` (날짜 1일당 1줄) · 실패 · 처리 시간 `inspections_inspectionjob` · 이물 수 · 이물 종류 `dashboard_inspectiondefectmart` (날짜 + 이물 종류) · 장치 · 모델별 `inspections_inferenceevent` |
+| 사용처 | 관리자 대시보드 `/dashboard/`, 발표 자료 |
 
 ## KPI 목록
 
@@ -21,8 +21,8 @@ KPI ID 는 이 표에 생긴 순서대로 붙이고, 다른 문서에서는 `KPI
 | KPI-06 | **불량 판정률** | NG ÷ (OK + NG) × 100 | inspectionmart | % |
 | KPI-07 | **작업 실패율** | FAILED ÷ (SUCCESS + FAILED) × 100 | inspectionjob.status | % |
 | KPI-08 | 평균 처리 시간 | 성공한 요청의 `duration_ms` 평균 (업로드 저장 → 결과 저장 전체) | inspectionjob.duration_ms | ms |
-| KPI-09 | 검출 이물 수 | 검출 상세 행 수 (= `detection_count` 합계) | detectionresult | 개 |
-| KPI-10 | 이물 종류별 검출 수 | 검출 상세를 `class_name` 으로 GROUP BY | detectionresult.class_name | 개 |
+| KPI-09 | 검출 이물 수 | 이물 유형 마트 `detection_count` 합계 (= 검출 상세 행 수) | inspectiondefectmart | 개 |
+| KPI-10 | 이물 종류별 검출 수 | 이물 유형 마트를 이물 종류별로 합계 | inspectiondefectmart | 개 |
 | KPI-11 | 일별 검사 수 | 마트 `total_count` (날짜 = 한국시간 기준) | inspectionmart.date | 건 |
 | KPI-12 | 장치별 검사 수 | 결과를 `device` 별 건수 | inferenceevent.device_id | 건 |
 | KPI-13 | 모델별 검사 수 · 불량률 | 결과를 `ai_model` (이름 + 버전) 별 건수 · 불량률 | inferenceevent.ai_model_id, decision | 건, % |
@@ -36,7 +36,7 @@ KPI ID 는 이 표에 생긴 순서대로 붙이고, 다른 문서에서는 `KPI
 | 불량률의 분모 | 판정이 난 건수(OK + NG). 실패한 요청 · UNKNOWN 은 넣지 않음 |
 | 실패율의 분모 | 끝난 요청 수(SUCCESS + FAILED). 아직 진행 중인 PENDING · RUNNING 은 빼고 계산 |
 | 처리 시간 | `duration_ms` 는 DRF 가 잰 **요청 전체 시간**(이미지 저장 + AI 호출 + DB 저장). 모델 추론만의 시간은 `lakehouseraw.raw_payload["inference_ms"]` |
-| 날짜 기준 | DB는 UTC 저장 → 일별 통계는 **한국시간(Asia/Seoul)으로 바꾼 뒤** 날짜를 자름. 마트는 `mart_build_daily()` 가 이미 한국 날짜로 집계 |
+| 날짜 기준 | DB는 UTC 저장 → 일별 통계는 **한국시간(Asia/Seoul)으로 바꾼 뒤** 날짜를 자름. 마트는 이미 한국 날짜로 집계 (`build_mart_daily` · `build_mart_defect`) |
 | 결과 날짜 vs 요청 날짜 | 마트는 결과 기록 시각(`recorded_at`) 기준, 실패율은 요청 시각(`requested_at`) 기준 |
 | 검사 수 vs 이물 수 | "불량 판정 수"(검사 단위)와 "검출 이물 수"(박스 단위)를 섞지 않음 |
 | 소수점 | 비율은 소수 둘째 자리, 시간은 소수 첫째 자리까지 |

@@ -28,6 +28,7 @@
 | DetectionResult (검출 상세) | inspections | `inspections_detectionresult` | 검출된 이물 1개 |
 | LakehouseRaw (레이크하우스 원본) | dashboard | `dashboard_lakehouseraw` | 추론 결과 1건의 원본 (이미지 위치 · 해시 · 응답 JSON) |
 | InspectionMart (검사 마트) | dashboard | `dashboard_inspectionmart` | 날짜 1일 (판정별 건수 집계) |
+| InspectionDefectMart (이물 유형 마트) | dashboard | `dashboard_inspectiondefectmart` | 날짜 1일 + 이물 종류 1개 |
 | LineState (라인 상태) | safety | `safety_linestate` | 컨베이어 라인 1개 (지금은 `line-1` 하나) |
 | FallEvent (쓰러짐 기록) | safety | `safety_fallevent` | 작업자 쓰러짐 판정 1회 (정지 → 재가동까지) |
 
@@ -38,7 +39,7 @@
 | accounts | 회원가입과 로그인 | User |
 | inspections | 김치 사진을 받아 검사하고 기록을 남김 (검사 화면 `/`, 추론 API) | Device, AIModel, InspectionJob, InferenceEvent, DetectionResult |
 | ai_gateway | AI 서버(FastAPI)에 이미지를 보내고 결과를 받아옴 (통로) | 없음 |
-| dashboard | 검사 데이터를 원본 · 마트로 정리하고 통계를 보여줌 | LakehouseRaw, InspectionMart |
+| dashboard | 검사 데이터를 원본 · 마트로 정리하고 통계를 보여줌 | LakehouseRaw, InspectionMart, InspectionDefectMart |
 | safety | 작업자 쓰러짐을 판정해 라인을 멈추고, 관리자가 재가동 (12회차 S4) | LineState, FallEvent |
 
 ---
@@ -51,7 +52,7 @@
 | --- | --- |
 | 기준 정보 (먼저 등록, 계속 재사용) | User, Device, AIModel |
 | 검사 흐름 (검사할 때마다 생김) | InspectionJob, InferenceEvent, DetectionResult |
-| 분석 (보관 · 집계) | LakehouseRaw, InspectionMart |
+| 분석 (보관 · 집계) | LakehouseRaw, InspectionMart, InspectionDefectMart (16-4 추가, 그림에는 아직 없음) |
 
 - User 는 Django `AbstractUser` 를 상속합니다. 전체 컬럼은 02 DB설계서 4장에 있습니다.
 - 그림과 코드가 다른 부분은 아래 **5. 그림과 코드의 차이** 에 정리했습니다. **코드(models.py)가 기준**입니다.
@@ -82,7 +83,8 @@
 | InferenceEvent.id | DetectionResult.inference_id | 1 : N | CASCADE | 결과 1건에 이물 0~N개 |
 | InferenceEvent.id | LakehouseRaw.inference_id (FK, UK) | 1 : 0..1 | CASCADE | 결과 1건당 원본 1건. 저장 실패 시 없을 수 있음 |
 | Device.id | LakehouseRaw.device_id | 1 : N | PROTECT | 원본이 어느 장치에서 왔는지 |
-| InferenceEvent ⇢ InspectionMart | (FK 없음) | 집계 | - | 날짜별로 판정 건수를 세어 저장 (`dashboard/services.py`) |
+| InferenceEvent ⇢ InspectionMart | (FK 없음) | 집계 | - | Bronze · Silver · Gold 파일을 거쳐 날짜별 판정 건수를 저장 (`dashboard/services.py`) |
+| DetectionResult ⇢ InspectionDefectMart | (FK 없음) | 집계 | - | 같은 흐름으로 날짜 + 이물 종류별 건수를 저장 |
 | LineState.id | FallEvent.line_id | 1 : N | PROTECT | 라인 1개에서 쓰러짐 여러 번. 기록이 있으면 라인 삭제 불가 |
 | Device.id | FallEvent.device_id | 1 : N | PROTECT | 어느 카메라가 감지했는지 (첫 프레임 때 `camera` 로 자동 등록) |
 | User.id | FallEvent.resumed_by_id (NULL) | 1 : N | SET_NULL | 재가동한 관리자. 탈퇴해도 쓰러짐 기록은 남김 |
@@ -200,11 +202,11 @@ erDiagram
 
 | 층 | 우리 프로젝트 | 내용 |
 | --- | --- | --- |
-| 원본 (Bronze) | `dashboard_lakehouseraw` + `media/uploads/` 이미지 파일 | 들어온 그대로 (이미지 위치 · 해시 · AI 응답 JSON) |
-| 정제 (Silver) | 운영 테이블 (요청 · 결과 · 검출 상세) | 컬럼 · 자료형을 정리해 나눠 저장 |
-| 마트 (Gold) | `dashboard_inspectionmart` | 날짜별 판정 건수 |
+| 원본 (Bronze) | `lakehouse/bronze/*.jsonl` (운영 테이블의 사본, 덧붙이기만) | 들어온 그대로 (요청 · 결과 · 검출 · 원본 응답) |
+| 정제 (Silver) | `lakehouse/silver/*.parquet` | 자료형을 맞추고 중복을 없앤 값 |
+| 마트 (Gold) | `lakehouse/gold/*.parquet` → `dashboard_inspectionmart` · `dashboard_inspectiondefectmart` | 날짜별 판정 건수 · 이물 종류별 건수 |
 
-- 교과 실습은 Bronze · Silver · Gold 를 **파일**(jsonl · parquet)로 만들지만, 우리는 원본 · 마트를 **DB 테이블**로 두었습니다. 웹 서비스에서 바로 조회하기 위해서입니다.
+- 교과 실습처럼 Bronze · Silver · Gold 를 **파일**(jsonl · parquet)로 만들고, 웹에서 바로 조회하도록 Gold 결과를 **통계 테이블**에 옮겨 담습니다. 자세한 흐름은 6장.
 
 ---
 

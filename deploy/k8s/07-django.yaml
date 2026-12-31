@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: django
-        image: kimchi-backend:1.4
+        image: kimchi-backend:1.5
         imagePullPolicy: Never
         command:
         - gunicorn
