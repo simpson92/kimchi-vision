@@ -10,6 +10,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const fileNameText = document.getElementById("fileNameText");
     const resultBox = document.getElementById("resultBox");
 
+    const mainHeadlineText = document.getElementById("mainHeadlineText");
+
     let isLoggedIn = false;
     let isInferring = false;   // 검사 중이면 true → 사진 바꾸기 · 다시 누르기를 막음
 
@@ -99,66 +101,99 @@ document.addEventListener("DOMContentLoaded", function () {
     // → 파일 이름에 HTML 태그가 들어 있어도 글자 그대로 보임
     // ------------------------------
 
-    // <p> 한 줄 만들기 (className 이 있으면 붙임)
-    function createLineElement(text, className = "") {
-        const p = document.createElement("p");
-        p.textContent = text;
-        if (className) p.className = className;
-        return p;
+    // 글자가 든 요소 하나 만들기 (className 이 있으면 붙임)
+    function createTextElement(tag, text, className = "") {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        if (className) element.className = className;
+        return element;
     }
 
-    // <p><strong>라벨</strong> 값</p>
-    function createLabelLineElement(label, value) {
-        const p = document.createElement("p");
-        const strong = document.createElement("strong");
-        strong.textContent = label;
-        p.append(strong, " " + value);
-        return p;
+    // 맨 위 한 줄 : count 가 있으면 그 글자만 빨갛게 (예: "이물 6개를 찾았어요")
+    const DEFAULT_HEADLINE = "김치 사진을 검사해 보세요";
+
+    function renderHeadline(before, count = "", after = "") {
+        mainHeadlineText.replaceChildren(before, ...(count ? [createTextElement("em", count)] : []), after);
     }
 
     // 결과 칸에 안내 문구 한 줄만 보이기
-    function renderMessage(text, className = "muted") {
-        resultBox.replaceChildren(createLineElement(text, className));
+    function renderMessage(text, className = "") {
+        renderHeadline(isInferring && !className ? "사진을 살펴보고 있어요" : DEFAULT_HEADLINE);
+        resultBox.replaceChildren(createTextElement("p", text, `dash-empty ${className}`.trim()));
     }
 
-     // ------------------------------
+    // 숫자 한 칸 : 작은 제목 + 큰 숫자
+    function createStatElement(label, value) {
+        const div = document.createElement("div");
+        div.append(createTextElement("p", label), createTextElement("strong", value));
+        return div;
+    }
+
+    // 검출한 이물 한 줄 : 이름 · 확신도 막대 · %
+    function createDetectionRow(detection) {
+        const tr = document.createElement("tr");
+        const name = createTextElement("th", CLASS_NAME_KO[detection.class_name] || detection.class_name || "-");
+        name.scope = "row";
+
+        const bar = document.createElement("span");
+        bar.className = "class-bar";
+        bar.style.width = formatPercent(detection.confidence);
+        const barCell = document.createElement("td");
+        barCell.append(bar);
+
+        tr.append(name, barCell, createTextElement("td", formatPercent(detection.confidence)));
+        return tr;
+    }
+
+    // ------------------------------
     // 결과 그리기 (I3 상세 응답 기준)
     // job.result : 성공한 검사의 결과 (decision · detections · ai_model …)
     // ------------------------------
     function renderJobResult(job) {
         const result = job.result;
-        const detections = result.detections || [];
         const isDefect = result.decision === "NG";
+        // 확신도가 높은 것부터
+        const detections = [...(result.detections || [])].sort((a, b) => b.confidence - a.confidence);
 
-        const badge = document.createElement("span");
-        badge.className = isDefect ? "badge badge-ng" : "badge badge-ok";
-        badge.textContent = isDefect ? "이물 검출" : "정상";
-        const badgeLine = document.createElement("p");
-        badgeLine.append(badge);
-
-        const lines = [
-            badgeLine,
-            createLabelLineElement("신뢰도:", formatPercent(result.confidence)),
-            createLabelLineElement("검출 수:", `${detections.length}개`),
-        ];
-
-        if (detections.length > 0) {
-            const list = document.createElement("ul");
-            list.className = "detection-list";
-            for (const d of detections) {
-                const li = document.createElement("li");
-                li.textContent = `${d.class_name || "-"} (${formatPercent(d.confidence)})`;
-                list.append(li);
-            }
-            lines.push(list);
+        if (isDefect) {
+            renderHeadline("이물 ", `${detections.length}개`, "를 찾았어요");
+        } else {
+            renderHeadline("이물이 나오지 않았어요");
         }
 
-        lines.push(
-            createLineElement(`파일: ${result.file_name}`, "muted"),
-            createLineElement(`모델: ${result.ai_model.name} (${result.ai_model.version}) · 처리 시간 ${job.duration_ms} ms`, "muted"),
+        const badge = createTextElement("p", isDefect ? "불량 · 이물 검출" : "정상", "result-badge");
+        badge.dataset.result = isDefect ? "NG" : "OK";
+
+        const stats = document.createElement("div");
+        stats.className = "result-stats";
+        stats.append(
+            createStatElement("검출 수", `${detections.length}개`),
+            createStatElement("신뢰도", detections.length ? formatPercent(result.confidence) : "-"),
+            createStatElement("처리 시간", `${(job.duration_ms / 1000).toFixed(1)}초`),
         );
 
-        resultBox.replaceChildren(...lines);
+        const elements = [badge, stats];
+
+        if (detections.length > 0) {
+            const table = document.createElement("table");
+            table.className = "class-table detection-table";
+            const tbody = document.createElement("tbody");
+            tbody.append(...detections.map(createDetectionRow));
+            table.append(tbody);
+
+            const scroll = document.createElement("div");       // 이물이 많으면 이 칸 안에서만 스크롤
+            scroll.className = "detection-scroll";
+            scroll.append(table);
+            elements.push(scroll);
+        }
+
+        elements.push(createTextElement(
+            "p",
+            `파일 ${result.file_name} · 모델 ${result.ai_model.name} (${result.ai_model.version})`,
+            "result-meta",
+        ));
+
+        resultBox.replaceChildren(...elements);
     }
 
     // ------------------------------

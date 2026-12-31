@@ -47,17 +47,7 @@ button {
     color: var(--ng);
 }
 
-/* ------------------------------
-   피그마 Desktop - 1 전체 틀
------------------------------- */
-.desktop {
-    display: grid;
-    grid-template-columns: 1fr 380px;   /* (변경) 왼쪽 이미지를 넓게, 오른쪽 결과는 고정 폭 */
-    gap: 24px;
-    align-items: stretch;
-}
-
-/* (추가) 흰 카드 공통 모양 : 왼쪽 이미지 영역 · 오른쪽 결과 영역 */
+/* 흰 카드 공통 모양 (SCR-02 내 검사 이력) */
 .card {
     padding: 24px;
     background: var(--surface);
@@ -66,7 +56,7 @@ button {
 }
 
 /* ------------------------------
-   (추가) 상단 바 : ③ ④ 로그인 / 로그인 후
+   상단 바 (SCR-02 내 검사 이력)
 ------------------------------ */
 .topbar {
     display: flex;
@@ -78,26 +68,6 @@ button {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 12px;
-}
-
-/* JS 가 loginBox · userBox 의 display 를 바꿔도 안의 요소가 한 줄로 서도록,
-   상자 자체가 아니라 "안의 요소"를 가로 배치합니다 */
-.topbar .auth-box {
-    max-width: none;
-}
-
-.topbar .auth-box input {
-    display: inline-block;
-    width: 140px;
-    margin: 0 6px 0 0;
-    vertical-align: middle;
-    border-radius: 6px;
-}
-
-.topbar .auth-box .button-row {
-    display: inline-flex;
-    margin-top: 0;
-    vertical-align: middle;
 }
 
 .topbar .auth-box p {
@@ -120,33 +90,6 @@ button {
     white-space: nowrap;                /* "회원가입" 이 두 줄로 꺾이지 않게 */
 }
 
-/* ------------------------------
-   왼쪽 : ① 이미지 자리
------------------------------- */
-.image-box {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    aspect-ratio: 16 / 10;              /* (변경) 3/4 세로 → 가로로 넓게 */
-    border-radius: 8px;
-    background: var(--figma-gray);
-    overflow: hidden;
-}
-
-.image-preview {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-.file-name {
-    min-height: 20px;
-    margin: 8px 0 0;
-    font-size: 13px;
-    word-break: break-all;
-}
-
 .hint {
     margin: 8px 0 0;
     font-size: 13px;
@@ -156,25 +99,6 @@ button {
 /* ------------------------------
    버튼
 ------------------------------ */
-.button-row {
-    display: flex;
-    gap: 10px;
-    margin-top: 12px;
-}
-
-/* (추가) 이미지 아래 버튼 줄 : 오른쪽 정렬, 버튼이 늘어나지 않게 */
-.toolbar {
-    justify-content: flex-end;
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-}
-
-.toolbar .btn {
-    flex: none;
-    min-width: 140px;
-}
-
 .btn {
     flex: 1;
     min-height: 42px;
@@ -210,118 +134,6 @@ button {
     font-size: 14px;
 }
 
-/* ------------------------------
-   오른쪽 : ③ ④ ID / PW
------------------------------- */
-.auth-box {
-    max-width: 260px;
-}
-
-.auth-box input {
-    display: block;
-    width: 100%;
-    margin-bottom: 8px;
-    padding: 8px 10px;
-    border: none;
-    background: var(--figma-gray);
-    font-size: 14px;
-    outline: none;
-}
-
-.auth-box input:focus {
-    box-shadow: 0 0 0 2px var(--primary);
-}
-
-.auth-box p {
-    margin: 0 0 8px;
-}
-
-/* ------------------------------
-   오른쪽 : 검사 결과
------------------------------- */
-.right-area {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.result-box {
-    flex: 1;                            /* 벨트 카드 아래 남은 높이를 채움. 테두리 · 여백은 .card 가 담당 */
-}
-
-.result-box h2 {
-    margin: 0 0 12px;
-    font-size: 18px;
-}
-
-.result-box p {
-    margin: 6px 0;
-}
-
-.detection-list {
-    margin: 6px 0;
-    padding-left: 20px;
-}
-
-/* ------------------------------
-   오른쪽 : 컨베이어 벨트 가동 · 정지
-   data-state 가 RUNNING 이면 초록불, STOPPED 이면 빨간불
------------------------------- */
-.belt-box {
-    display: grid;                      /* 제목 · 불 2개 · 재가동 버튼을 한 줄로 */
-    grid-template-columns: 1fr auto 1fr;   /* 양옆 폭을 같게 → 불이 항상 가운데 */
-    align-items: center;
-    padding: 10px 24px;
-    white-space: nowrap;
-}
-
-.belt-box h2 {
-    margin: 0;
-    font-size: 16px;
-}
-
-.belt-lamps {
-    display: flex;
-    gap: 12px;
-}
-
-/* 동그란 불 (꺼진 색) */
-.belt-lamp {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: var(--line);
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 700;
-}
-
-.belt-box[data-state="RUNNING"] .lamp-run {
-    background: var(--ok);
-    color: #ffffff;
-}
-
-.belt-box[data-state="STOPPED"] .lamp-stop {
-    background: var(--ng);
-    color: #ffffff;
-}
-
-.belt-note:empty {
-    display: none;
-}
-
-.belt-note {
-    justify-self: end;
-    font-size: 13px;
-}
-
-.belt-box .btn {
-    justify-self: end;
-}
-
 /* 판정 배지 */
 .badge {
     display: inline-block;
@@ -344,20 +156,8 @@ button {
    반응형
 ------------------------------ */
 @media (max-width: 768px) {
-    .desktop {
-        grid-template-columns: 1fr;
-    }
-
     .topbar {
         justify-content: center;
-    }
-
-    .topbar .auth-box input {
-        width: 100px;
-    }
-
-    .auth-box {
-        max-width: 100%;
     }
 }
 
@@ -372,16 +172,7 @@ button {
     vertical-align: middle;
 }
 
-.dashboard h2 {
-    margin: 0 0 16px;
-}
-
-.dashboard h3 {
-    margin: 0 0 12px;
-    font-size: 16px;
-}
-
-/* D1 기간 선택 줄 */
+/* 기간 선택 줄 (SCR-02 내 검사 이력) */
 .period-bar {
     display: flex;
     flex-wrap: wrap;
@@ -411,51 +202,830 @@ button {
     font-size: 14px;
 }
 
-/* D2 숫자 카드 6개 : 가로 3개씩 두 줄 */
-.card-row {
+/* ------------------------------
+   새 디자인 화면(검사하기 · 대시보드) 전체 틀 : 왼쪽 메뉴 + 오른쪽 내용
+   색 · 둥근 모서리가 다른 화면과 달라서 .dash 안에서만 씀
+------------------------------ */
+.container:has(.dash) {
+    max-width: none;
+    padding: 0;
+}
+
+.dash {
+    /* 그래프 색은 dashboard.js 의 CHART_OK · CHART_NG 와 같은 값 */
+    --dash-ok: #3182f6;
+    --dash-ng: #e5384a;
+    --dash-ink: #191f28;
+    --dash-sub: #4e5968;
+    --dash-mute: #6b7684;
+
+    /* 큰 모니터에서 전체를 같은 비율로 키움 : 값은 dashboard.js 의 fitScreen() 이 정함 */
+    zoom: var(--dash-zoom, 1);
+
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: 200px minmax(0, 1fr);
+    min-height: calc(100vh / var(--dash-zoom, 1));
+    background: #f2f4f6;
+    color: var(--dash-ink);
+    font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    font-variant-numeric: tabular-nums;     /* 숫자 폭을 같게 → 갱신될 때 글자가 흔들리지 않음 */
+}
+
+.dash p,
+.dash h1,
+.dash h2,
+.dash h3 {
+    margin: 0;
+}
+
+/* 왼쪽 메뉴 */
+.dash-side {
+    display: flex;
+    flex-direction: column;
+    padding: 28px 16px;
+    background: #ffffff;
+}
+
+.dash-side h1 {
+    padding: 0 12px 20px;
+    font-size: 19px;
+}
+
+.dash-side nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dash-side nav a,
+.dash-side nav button {
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: none;
+    color: var(--dash-sub);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: none;
+}
+
+.dash-side nav a:hover,
+.dash-side nav button:hover {
+    background: #f2f4f6;
+}
+
+.dash-side nav a.is-on {
+    background: #e8f3ff;
+    color: #1b64da;
+}
+
+/* 기간 토글 옆 지금 상태 상자 */
+.dash-status {
+    margin-left: auto;                  /* 토글과 함께 오른쪽으로 붙임 */
+    padding: 6px 14px;
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--dash-sub);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.dash-status div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+}
+
+.dash-status p:empty {
+    display: none;
+}
+
+/* 상태 점 : 회색 확인 중 · 초록 정상 · 주황 집계 멈춤 · 빨강 연결 끊김 / 라인 정지 */
+.state-line::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--disabled);
+}
+
+.state-line[data-state="LIVE"]::before { background: var(--ok); }
+.state-line[data-state="STALE"]::before { background: #d97706; }
+.state-line[data-state="ERROR"]::before { background: var(--dash-ng); }
+
+.state-line[data-state="STALE"] { color: #92400e; font-weight: 700; }
+.state-line[data-state="ERROR"] { color: #b42332; font-weight: 700; }
+
+.dash-status strong { color: var(--dash-ink); }
+.state-line[data-state="ERROR"] strong { color: inherit; }
+
+/* 오른쪽 내용 */
+.dash-main {
+    display: flex;
+    flex-direction: column;
     gap: 16px;
-    margin: 16px 0;
+    min-width: 0;
+    padding: 24px 28px;
 }
 
-.stat-card p {
-    margin: 0 0 8px;
-    font-size: 14px;
-    color: var(--muted);
+.dash-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
 }
 
-.stat-card strong {
+.dash-head h2 {
     font-size: 28px;
+    letter-spacing: -0.5px;
+    word-break: keep-all;               /* 단어 중간에서 줄이 바뀌지 않게 */
+}
+
+.dash-head h2 em {
+    color: #d12d40;
+    font-style: normal;
+}
+
+.dash-message {
+    width: 100%;
+    color: #b42332;
+    font-size: 14px;
+}
+
+.dash-message:empty {
+    display: none;
+}
+
+/* D1 기간 */
+.dash-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.dash-period input[type="date"] {
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid #d5dae0;
+    border-radius: 10px;
+    background: #ffffff;
+    font: inherit;
+    font-size: 14px;
+}
+
+.dash-period .btn {
+    flex: none;
+    min-height: 40px;
+    border-radius: 10px;
+}
+
+.period-tabs {
+    display: flex;
+    margin: 0;
+    padding: 4px;
+    border: none;
+    border-radius: 12px;
+    background: #e5e8eb;
+}
+
+/* 눈에는 안 보여도 화면 읽기 프로그램 · 키보드는 쓸 수 있게 */
+.period-tabs legend,
+.period-tabs input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.period-tabs label {
+    position: relative;
+    cursor: pointer;
+}
+
+.period-tabs span {
+    display: block;
+    padding: 8px 16px;
+    border-radius: 9px;
+    color: var(--dash-sub);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.period-tabs input:checked + span {
+    background: #ffffff;
+    color: var(--dash-ink);
+}
+
+.period-tabs input:focus-visible + span {
+    outline: 2px solid var(--dash-ok);
+}
+
+/* 흰 카드 공통 */
+.dash-card {
+    min-width: 0;
+    padding: 16px 22px;
+    border-radius: 22px;
+    background: #ffffff;
+}
+
+.dash-card h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 16px;
+}
+
+.dash-note {
+    color: var(--dash-mute);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* D2 숫자 카드 */
+.dash-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+}
+
+.dash-cards p {
+    color: var(--dash-sub);
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.dash-cards strong {
+    display: block;
+    font-size: 30px;
+    line-height: 1.35;
+    letter-spacing: -0.5px;
+}
+
+.dash-cards small {
+    color: var(--dash-mute);
+    font-size: 13px;
 }
 
 /* 검사량이 바뀌었을 때만 보이는 글자 (예: 31건 → 32건) */
 .total-change:not(:empty) {
-    margin-left: 8px;
-    color: var(--primary);
+    margin-left: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e8f3ff;
+    color: #1b64da;
+    font-size: 12px;
     font-weight: 700;
 }
 
-/* D3 · D4 그래프 2칸 */
-.chart-row {
+/* 그래프(왼쪽, 두 줄 높이) + 이물 종류별 · 최근 검사(오른쪽) */
+.dash-body {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    flex: 1;
+    grid-template-columns: 1.1fr 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 16px;
+    min-height: 0;
 }
 
-.chart-row canvas {
+.dash-daily {
+    display: flex;
+    flex-direction: column;
+    grid-row: span 2;
+}
+
+.chart-box {
+    position: relative;
+    flex: 1;
+    min-height: 360px;                  /* 화면이 낮아도 그래프가 납작해지지 않게 */
+    margin-top: 12px;
+}
+
+/* 그래프 그림이 흰 카드를 밀어서 늘리지 못하게 칸 위에 띄움 */
+.chart-box canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+.dash-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.dash-legend i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.dash-legend .is-ok { background: var(--dash-ok); }
+.dash-legend .is-ng { margin-left: 8px; background: var(--dash-ng); }
+
+/* D4 이물 종류별 표 */
+.class-table,
+.recent-table {
     width: 100%;
-    max-height: 320px;
+    margin-top: 6px;
+    border-collapse: collapse;
+    font-size: 14px;
 }
 
-@media (max-width: 768px) {
-    .card-row {
+.class-table th,
+.class-table td {
+    padding: 5px 0;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.class-table thead th {
+    padding: 1px 0;
+    color: var(--dash-mute);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.class-table tbody th {
+    font-weight: 500;
+    text-align: left;
+}
+
+.class-table td:nth-child(2) { width: 100%; padding-left: 14px; }     /* 남는 자리는 막대가 다 씀 */
+.class-table td:nth-child(3) { padding-left: 10px; font-weight: 700; }
+.class-table td:nth-child(n + 4),
+.class-table tr:last-child th:nth-child(n + 4) { min-width: 54px; padding-left: 14px; }
+
+/* 개수 막대 : 폭은 dashboard.js 가 정함, 가장 많은 이물만 진하게 */
+.class-bar {
+    display: block;
+    height: 10px;
+    border-radius: 0 4px 4px 0;
+    background: #90c2ff;
+}
+
+tr:first-child .class-bar {
+    background: var(--dash-ok);
+}
+
+/* D5 최근 검사 */
+.recent-table td {
+    padding: 4px 8px 4px 0;
+    white-space: nowrap;
+}
+
+/* 10줄을 받아서 보통 화면은 6줄, 세로로 긴 PC 화면은 10줄까지 보여 줌 */
+.recent-table tr:nth-child(n + 7) { display: none; }
+
+@media (min-width: 1100px) and (min-height: 850px) {
+    .recent-table tr:nth-child(n + 7) { display: table-row; }
+}
+
+.recent-table td:nth-child(1) { width: 16%; font-weight: 700; }
+.recent-table td:nth-child(2) { width: 24%; }
+.recent-table td:nth-child(3) { width: 18%; }
+.recent-table td:nth-child(2),
+.recent-table td:nth-child(5) { color: var(--dash-mute); }
+.recent-table td:nth-child(5) { padding-right: 0; text-align: right; }
+
+.result-text { font-weight: 700; }
+.result-text[data-result="OK"] { color: #1b64da; }
+.result-text[data-result="NG"] { color: #c92a3b; }
+.result-text[data-result="FAILED"] { color: #92400e; }
+
+/* 새로 들어온 검사 줄은 잠깐 파랗게 */
+.is-new td {
+    animation: row-new 4s ease-out;
+}
+
+@keyframes row-new {
+    from { background: #cfe4ff; }
+    to { background: transparent; }
+}
+
+.dash-empty {
+    margin: auto !important;
+    padding: 28px 0;
+    color: var(--dash-mute);
+    text-align: center;
+}
+
+/* 넓은 PC 화면 : 왼쪽 메뉴는 고정, 내용은 창 높이를 꽉 채움 */
+@media (min-width: 1100px) {
+    .dash-side {
+        position: sticky;
+        top: 0;
+        height: calc(100vh / var(--dash-zoom, 1));
+    }
+}
+
+/* 큰 화면 : 상태 상자를 두 개로 나눔 (라인 · 갱신 · 이름 / 마지막 집계 · 세션). 좁으면 한 상자에 두 줄 */
+@media (min-width: 1500px) {
+    .dash-status {
+        display: flex;
+        flex: 1 1 0;
+        justify-content: flex-end;
+        gap: 8px;
+        min-width: 420px;
+        padding: 0;
+        background: none;
+    }
+
+    .dash-status div {
+        align-items: center;
+        padding: 6px 14px;
+        border-radius: 12px;
+        background: #ffffff;
+    }
+
+    .dash-status div:last-child {
+        flex: none;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+    }
+}
+
+/* 작은 노트북 : 제목 · 상태 상자 · 토글이 한 줄에 들어가게 제목을 조금 작게 */
+@media (max-width: 1399px) {
+    .dash-head h2 {
+        font-size: 24px;
+    }
+
+    .dash-role {
+        display: none;
+    }
+}
+
+/* 태블릿 : 카드 2칸, 그래프와 표는 한 줄에 하나 */
+@media (max-width: 1099px) {
+    .dash-cards {
         grid-template-columns: repeat(2, 1fr);
     }
 
-    .chart-row {
-        grid-template-columns: 1fr;
+    .dash-body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
     }
+
+    .dash-daily {
+        grid-row: auto;
+    }
+}
+
+/* 휴대폰 : 왼쪽 메뉴를 위로 올림 */
+@media (max-width: 768px) {
+    .dash {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+    }
+
+    .dash-side {
+        padding: 16px;
+    }
+
+    .dash-side h1 {
+        padding: 0 0 10px;
+    }
+
+    .dash-side nav {
+        flex-direction: row;
+        gap: 2px;
+    }
+
+    .dash-side nav a,
+    .dash-side nav button {
+        padding: 9px 10px;
+        font-size: 14px;
+    }
+
+    .dash-status {
+        width: 100%;
+    }
+
+    .dash-main {
+        padding: 16px;
+    }
+
+    .dash-head h2 {
+        font-size: 22px;
+    }
+
+    .dash-cards,
+    .dash-body {
+        gap: 10px;
+    }
+
+    .dash-card {
+        padding: 14px 16px;
+        border-radius: 18px;
+    }
+
+    .dash-cards strong {
+        font-size: 24px;
+    }
+
+    .chart-box {
+        min-height: 300px;
+    }
+}
+
+
+/* ------------------------------
+   SCR-01 검사하기 / : 틀 · 왼쪽 메뉴 · 카드는 대시보드의 .dash 를 같이 씀
+------------------------------ */
+/* 맨 위 오른쪽 흰 상자 : 로그인 입력칸 / 로그인한 이름 · 세션 시간 */
+.head-box {
+    padding: 6px 14px;
+    border-radius: 12px;
+    background: #ffffff;
+    color: var(--dash-sub);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.head-box strong {
+    color: var(--dash-ink);
+}
+
+.login-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 -6px;
+}
+
+.login-row input {
+    flex: 1 1 110px;
+    width: 130px;
+    min-width: 0;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: #f2f4f6;
+    font: inherit;
+    font-size: 14px;
+}
+
+.login-row input:focus {
+    border-color: var(--dash-ok);
+    outline: none;
+}
+
+/* 버튼 : 새 디자인 화면(.dash) 안에서만 둥글고 연한 색 */
+.dash .btn {
+    flex: none;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 12px;
+    background: #e8ebee;
+    color: #333d4b;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dash .btn:hover { background: #dde1e6; }
+
+.dash .btn-primary {
+    background: #1b64da;
+    color: #ffffff;
+}
+
+.dash .btn-primary:hover { background: #1957c2; }
+
+.dash .btn:disabled {
+    background: #f2f4f6;
+    color: #8b95a1;
+}
+
+.dash .btn:focus-visible {
+    outline: 2px solid var(--dash-ok);
+    outline-offset: 2px;
+}
+
+.dash .login-row .btn,
+.dash .dash-period .btn {
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+.dash .login-row .btn { min-height: 36px; }
+
+/* 왼쪽 사진 카드(넓게) + 오른쪽 벨트 · 결과 */
+.inspect-body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 16px;
+    min-height: 0;
+}
+
+.inspect-photo,
+.inspect-side,
+.result-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.inspect-photo { padding: 18px 22px 22px; }
+.inspect-side { gap: 16px; }
+
+.file-name { word-break: break-all; }
+
+/* M1 이미지 자리 : 남는 높이를 다 쓰고, 사진은 잘리지 않게 안에 맞춤 */
+.image-box {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 340px;
+    margin: 12px 0 16px;
+    border-radius: 16px;
+    background: #f2f4f6;
+    color: var(--dash-mute);
+    overflow: hidden;
+}
+
+.image-preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* 사진 아래 : 왼쪽 안내 글 · 오른쪽 버튼 3개 */
+.inspect-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.inspect-actions .hint {
+    flex: 1 1 0;
+    min-width: 0;
+    word-break: keep-all;
+    color: var(--dash-mute);
+    font-size: 14px;
+}
+
+.inspect-actions .btn { min-width: 116px; }
+
+/* 컨베이어 벨트 : data-state 가 RUNNING 이면 초록불, STOPPED 이면 빨간불 */
+.belt-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    min-height: 72px;
+}
+
+.belt-lamps {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+    padding: 4px;
+    border-radius: 12px;
+    background: #f2f4f6;
+}
+
+.belt-lamp {
+    padding: 7px 14px;
+    border-radius: 9px;
+    color: #8b95a1;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.belt-lamp::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: #c4cad1;
+}
+
+.belt-box[data-state="RUNNING"] .lamp-run {
+    background: #ffffff;
+    color: #117a37;
+}
+
+.belt-box[data-state="RUNNING"] .lamp-run::before { background: var(--ok); }
+
+.belt-box[data-state="STOPPED"] .lamp-stop {
+    background: var(--dash-ng);
+    color: #ffffff;
+}
+
+.belt-box[data-state="STOPPED"] .lamp-stop::before { background: #ffffff; }
+
+.dash .belt-box .btn {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+/* 검사 결과 */
+.result-card {
+    flex: 1;
+    padding: 18px 22px;
+}
+
+.result-box {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: 12px;
+}
+
+.dash .error-text { color: #c92a3b; }
+
+.dash .result-badge {
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.result-badge[data-result="OK"] {
+    background: #e8f3ff;
+    color: #1b64da;
+}
+
+.result-badge[data-result="NG"] {
+    background: #fdecee;
+    color: #c92a3b;
+}
+
+.result-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 16px 0 10px;
+}
+
+.result-stats p {
+    color: var(--dash-sub);
+    font-size: 13px;
+}
+
+.result-stats strong {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+}
+
+/* 이물 목록 : 큰 화면에서는 남는 높이 안에서만 스크롤 (화면이 길어지지 않게) */
+.detection-scroll {
+    flex: 1 1 0;
+    min-height: 150px;
+    overflow-y: auto;
+}
+
+.detection-table { margin-top: 0; }
+.detection-table .class-bar { background: #90c2ff; }
+
+.dash .result-meta {
+    margin-top: 10px;
+    color: var(--dash-mute);
+    font-size: 12px;
+    word-break: break-all;
+}
+
+@media (max-width: 1099px) {
+    .inspect-body { grid-template-columns: minmax(0, 1fr); }
+    .detection-scroll { flex: none; }
+}
+
+@media (max-width: 768px) {
+    .head-box { width: 100%; }
+    .login-row input { flex-basis: 40%; min-height: 40px; }
+    .login-row .btn { flex: 1; }
+    .image-box { min-height: 260px; }
+    .inspect-photo, .result-card { padding: 16px; }
+    .inspect-actions .hint { flex-basis: 100%; }
+    .inspect-actions .hint:empty { display: none; }
+    .dash .inspect-actions .btn { flex: 1; min-width: 0; padding: 0 8px; }
 }
 
 

@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const loginBox = document.getElementById("loginBox");
     const userBox = document.getElementById("userBox");
     const userNameText = document.getElementById("userNameText");
+    const historyLink = document.getElementById("historyLink");
     const dashboardLink = document.getElementById("dashboardLink");
 
     // ------------------------------
@@ -25,9 +26,13 @@ document.addEventListener("DOMContentLoaded", function () {
             userNameText.textContent = "";
         }
 
-        // 공통 상단 메뉴 [대시보드] : 관리자(is_staff)에게만 보임
+        // 왼쪽 메뉴 [내 이력] · [로그아웃] : 로그인 후에만 보임
+        historyLink.style.display = isAuthenticated ? "block" : "none";
+        logoutBtn.style.display = isAuthenticated ? "block" : "none";
+
+        // 왼쪽 메뉴 [대시보드] : 관리자(is_staff)에게만 보임
         // (버튼을 숨기는 건 화면 편의일 뿐, 실제로 막는 건 서버의 IsAdminUser)
-        dashboardLink.style.display = isAuthenticated && isStaff ? "inline-flex" : "none";
+        dashboardLink.style.display = isAuthenticated && isStaff ? "block" : "none";
 
         // main.js · belt.js 에 알림 → M2 버튼 켜고 끄기 · 벨트 상태 보이기
         emitAuthChanged(isAuthenticated, username, isStaff);
