@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // 원본 : AI/detection-model/reports/final_class_check.csv (gt = 정답 수, fn = 놓침, tp + fp = AI 가 찾았다고 한 수, fp = 오검출)
     // ⚠ 지금 쓰는 bundle02_B 가 아니라 이전 모델 exp001 의 값 → 새 시험 결과가 나오면 label 과 숫자를 함께 바꿀 것
     const MODEL_TEST = {
-        label: "AI 시험 (이전 모델)",
+        label: "AI 시험 (이전 모델 exp001)",
         classes: {
             leaf_paper: { gt: 143, fn: 33, pred: 196, fp: 86 },
             plastic_stone_metal: { gt: 147, fn: 39, pred: 117, fp: 9 },
