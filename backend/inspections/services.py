@@ -183,7 +183,7 @@ def inspection_run_ai(job, image_file, file_name, sha256, start):
 
     2. AI 서버 호출 .......................... 실패하면 FAILED (+ error_msg) 로 남기고 InspectionError
     3. 결과 저장 (한 번에, 트랜잭션) ......... Event · Detection · Raw 를 만들고 Job 을 SUCCESS 로
-    - 대시보드 통계는 여기서 갱신하지 않음 → 1분마다 도는 dashboard 의 lakehouse_run 이 Gold 를 거쳐 갱신
+    - 대시보드 통계는 여기서 갱신하지 않음 → 10초마다 도는 dashboard 의 lakehouse_run 이 Gold 를 거쳐 갱신
 
     반환 : (event, result)
     """

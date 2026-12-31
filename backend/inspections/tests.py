@@ -256,7 +256,7 @@ class InspectionRunApiTests(APITestCase):
         self.assertEqual(job.ai_model.version, "exp001")
         self.assertEqual(job.ai_model.imgsz, 1280)
 
-        # 통계 테이블은 바로 바뀌지 않음 (1분마다 도는 lakehouse_run 이 Gold 를 거쳐 갱신)
+        # 통계 테이블은 바로 바뀌지 않음 (10초마다 도는 lakehouse_run 이 Gold 를 거쳐 갱신)
         self.assertFalse(InspectionMart.objects.exists())
 
     @patch("inspections.services.ai_server_predict", return_value=CLEAN_RESULT)
