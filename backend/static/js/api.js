@@ -135,6 +135,20 @@ function getErrorMessage(error) {
 }
 
 // ------------------------------
+// 이물 종류 이름 (서버의 영어 이름 → 화면의 한글 이름)
+// main.js (검사 결과) · dashboard.js (이물 종류별) 가 같이 씀
+// ------------------------------
+const CLASS_NAME_KO = {
+    leaf_paper: "나뭇잎 · 종이",
+    plastic_stone_metal: "플라스틱 · 돌 · 금속",
+    branch: "나뭇가지",
+    insect: "벌레",
+    rubber_glove_unused: "고무장갑",
+    disease_browning: "병해 · 갈변",
+    green_onion_pepper: "파 · 고추",
+};
+
+// ------------------------------
 // 로그인 상태가 바뀌었다고 다른 JS 에 알리기
 // auth.js 가 보내고 → main.js(M2 버튼 켜고 끄기) · belt.js(벨트 상태) 가 받음
 // ------------------------------
