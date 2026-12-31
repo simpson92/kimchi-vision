@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
       - name: beat
-        image: kimchi-backend:1.5
+        image: kimchi-backend:1.6
         imagePullPolicy: Never
         command:
         - celery
